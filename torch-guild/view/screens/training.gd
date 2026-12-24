@@ -51,7 +51,7 @@ static func page(m: Control) -> Control:
 		["피로", 90, func(h): return Gauge.make(h.fatigue, 100, UI.tired_color(h.fatigue), 9, "f%d" % h.id), func(h): return h.fatigue, 0],
 		["이번 달 성장", 96, func(h):
 			var g := _month(h)
-			return ["%+.1f" % g, UI.GOOD if g > 0.3 else (UI.DIM if g > -0.05 else UI.BAD)], func(h): return _month(h), 2],
+			return ["%+.1f" % snappedf(g, 0.1) if absf(g) >= 0.05 else "0.0", UI.GOOD if g > 0.3 else (UI.DIM if g > -0.05 else UI.BAD)], func(h): return _month(h), 2],
 		["능력", 52, func(h): return [str(int(h.abil)), UI.GOLD], func(h): return h.abil, 2],
 		["훈련 태도", 96, func(h): return ["모범" if h.hid.prof >= 15 else ("성실" if h.hid.prof >= 11 else ("보통" if h.hid.prof >= 7 else "게으름")), UI.GOOD if h.hid.prof >= 11 else (UI.TEXT if h.hid.prof >= 7 else UI.BAD)], func(h): return h.hid.prof, 1],
 		["스승", 128, func(h):

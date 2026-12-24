@@ -7,14 +7,17 @@ signal tapped
 var need := 0.75
 var fill := 0.0
 var down := false
+var done := false       # 이번 누름은 이미 끝까지 채웠다
 var paint := Color("e0762f")
 
 
 func _ready() -> void:
 	super()
-	button_down.connect(func(): down = true)
+	button_down.connect(func():
+		down = true
+		done = false)
 	button_up.connect(func():
-		if fill < 1.0 and fill > 0:
+		if not done and fill > 0:
 			tapped.emit()
 		down = false)
 	set_process(true)
@@ -28,6 +31,7 @@ func _process(dt: float) -> void:
 	fill = clampf(fill + (dt / need if down else -dt * 3.5), 0, 1)
 	if fill >= 1.0 and was < 1.0:
 		down = false
+		done = true
 		held.emit()
 
 

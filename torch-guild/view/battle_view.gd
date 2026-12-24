@@ -188,12 +188,13 @@ func _spread(d: float) -> void:
 			var gap := Vector2(u.x - o.x, u.y - o.y) / Battle.S
 			var need := 58.0 if u.side != o.side else 40.0
 			var room := need * maxf(1, (u.scale + o.scale) * 0.44)
-			if absf(gap.x) < room and absf(gap.y) < 34:
+			# 같은 편은 앞뒤로 서도 몸이 가려지므로 더 멀리까지 옆으로 벌린다
+			if absf(gap.x) < room and absf(gap.y) < (34 if u.side != o.side else 64):
 				var way := signf(gap.x) if absf(gap.x) > 1 else (1.0 if u.id > o.id else -1.0)
 				if u.side != o.side:
 					way = -o.face if o.move == 0 else signf(gap.x + (-0.5 if u.side == 0 else 0.5))
 				to.x += way * (room - absf(gap.x)) * 0.5
-				if u.side == o.side:
+				if u.side == o.side and absf(gap.y) < 34:
 					to.y += (1.0 if gap.y > 0 or (gap.y == 0 and u.id > o.id) else -1.0) * (34 - absf(gap.y)) * 0.5
 		l.nudge = l.nudge.lerp(to.clamp(Vector2(-64, -24), Vector2(64, 24)), 1.0 - exp(-d * 6))
 

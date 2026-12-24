@@ -78,4 +78,4 @@ static func who(h: Dictionary, sub := "", tag := "") -> Control:
 	for l in [name_, job]:
 		l.clip_text = true
 	nm.add_child(name_)
-	return UI.row([UI.face(h.cls, 42, UI.ROLE[r].darkened(0.2)), UI.grow(UI.col([nm, UI.row([UI.icon(r, 15, UI.ROLE[r]), job], 5)], -3))], 9)
+	return UI.grow(UI.row([UI.face(h.cls, 42, UI.ROLE[r].darkened(0.2)), UI.grow(UI.col([nm, UI.row([UI.icon(r, 15, UI.ROLE[r]), job], 5)], -3))], 9))
