@@ -43,18 +43,29 @@ func _init() -> void:
 			st.errors += 1
 		if w.s.year != y:
 			var h: Dictionary = w.s.history[-1]
-			st.years.append("%d부%d위 금%d 능%d 명%d 묘%d" % [h.div, h.rank, w.s.gold, w.strength(w.s.me), w.my_heroes().size(), w.s.graves.size()])
+			st.years.append("%d부%d위 금%d 능%d 명%d 묘%d 신임%d 결속%d 사기%d 신뢰%d" % [h.div, h.rank, w.s.gold, w.strength(w.s.me), w.my_heroes().size(), w.s.graves.size(), Club.trust_total(w), w.s.cohesion, People.atmosphere(w), People.support(w)])
 	st.dead = w.s.graves.size()
 	st.over = w.s.game_over
+	st.conf = Club.trust_total(w)
+	st.coh = w.s.cohesion
 	print("BOT " + JSON.stringify(st))
 	quit()
 
 
 func manage(w: World) -> void:
 	for r in w.s.renewals.duplicate():
-		w.settle(r, "accept" if w.hero(r.id).abil > w.strength(w.s.me) - 18 else "leave")
+		var h := w.hero(r.id)
+		if h.abil < w.strength(w.s.me) - 18 or not Deal.quick(w, h, "renew"):
+			w.s.renewals.erase(r)
+			w.release(h)
+	for m in Club.waiting(w):
+		Club.respond(w, m, m.acts.size() - 1 if m.acts[0].f == "sell" else 0)
+	for seat in w.s.staff:
+		for x in w.s.staff_pool.duplicate():
+			if x.seat == seat and x.skill > Club.skill(w, seat) + 2 and w.s.gold > x.wage * 4 + 350 and w.net() > x.wage:
+				Club.hire(w, x)
 	var hs := w.my_heroes()
-	var weekly := w.income() - w.wages() - w.upkeep()
+	var weekly := w.net()
 	var m: Array = w.s.market.duplicate()
 	m.sort_custom(func(x, y): return x.abil + x.pot * 0.4 > y.abil + y.pot * 0.4)
 	for h in m:
@@ -64,13 +75,16 @@ func manage(w: World) -> void:
 			w.release(hs[-1])
 			need = true
 		if need and w.s.gold > w.fee(h) + 60 and h.wage < weekly + 120:
-			w.sign_hero(h)
+			Deal.quick(w, h, "sign")
 			hs = w.my_heroes()
 			weekly -= h.wage
 	for k in ["yard", "clinic", "lodge", "forge", "scout"]:
 		if w.s.gold > w.fac_cost(k) + 500 and w.s.fac[k] < 4 and weekly > 0:
 			w.upgrade(k)
 	w.auto_equip()
+	for h in w.my_heroes():
+		if h.fatigue > 40:
+			Club.talk(w, h, "rest")
 
 
 func go(w: World, ids: Array, c: Dictionary, rival: int, st: Dictionary) -> bool:

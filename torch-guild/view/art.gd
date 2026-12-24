@@ -1,9 +1,12 @@
 class_name Art
-## 그림과 소리를 id로 찾는다. local_art/(따로 가져온 그림)가 있으면 그것을, 없으면 임시 그림을 쓴다.
+## 그림과 소리를 id로 찾는다. local_art/(따로 가져온 그림)가 있으면 그것을, 없으면 이 게임의 그림을 쓴다.
 
-const DIRS := ["res://local_art/", "res://assets/placeholder/"]
+const DIRS := ["res://local_art/", "res://assets/units/"]
 static var _sheets := {}
 static var _sounds := {}
+static var _icons := {}
+static var _scenes := {}
+static var _lights := {}
 
 
 static func sheet(id: String) -> Dictionary:
@@ -16,6 +19,10 @@ static func sheet(id: String) -> Dictionary:
 		var tex := _texture(d + id + ".png") if info != null else null
 		if tex != null:
 			info.tex = tex
+			# 가져온 그림에는 없는 동작이 있다. 가장 비슷한 동작으로 대신한다.
+			for sub in [["skill", "attack"], ["hurt", "idle"]]:
+				if not info.anims.has(sub[0]):
+					info.anims[sub[0]] = info.anims[sub[1]]
 			_sheets[id] = info
 			return info
 	push_error("그림이 없음: " + id)
@@ -45,7 +52,28 @@ static func portrait(id: String) -> Texture2D:
 	return t
 
 
+static func icon(id: String) -> Texture2D:
+	if not _icons.has(id):
+		_icons[id] = load("res://assets/ui/%s.png" % id)
+	return _icons[id]
+
+
+static func scene(id: String) -> Texture2D:
+	if not _scenes.has(id):
+		_scenes[id] = load("res://assets/scenes/%s.png" % id)
+	return _scenes[id]
+
+
+## 배경에서 일렁이는 불빛: [[x, y, 반지름, 색, 종류], ...]
+static func lights(id: String) -> Array:
+	if _lights.is_empty():
+		_lights = JSON.parse_string(FileAccess.get_file_as_string("res://assets/scenes/lights.json"))
+	return _lights.get(id, [])
+
+
 static func sound(id: String) -> AudioStream:
 	if not _sounds.has(id):
-		_sounds[id] = load("res://assets/sfx/%s.wav" % id)
+		var s: AudioStreamOggVorbis = load("res://assets/sfx/%s.ogg" % id)
+		s.loop = id.begins_with("music")
+		_sounds[id] = s
 	return _sounds[id]

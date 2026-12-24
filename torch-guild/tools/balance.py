@@ -1,6 +1,6 @@
 """자동 플레이를 여러 시드로 동시에 돌려 균형을 요약한다.
 
-사용: python3 tools/balance.py [시드 수] [년수]
+사용: python3 tools/balance.py [시드 수] [년수] [첫 시드]
 """
 import json, os, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -20,8 +20,9 @@ def run(seed: int, years: int) -> dict:
 def main() -> None:
     seeds = int(sys.argv[1]) if len(sys.argv) > 1 else 8
     years = int(sys.argv[2]) if len(sys.argv) > 2 else 6
+    first = int(sys.argv[3]) if len(sys.argv) > 3 else 1
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        rows = list(pool.map(lambda s: run(s, years), range(1, seeds + 1)))
+        rows = list(pool.map(lambda s: run(s, years), range(first, first + seeds)))
     for r in rows:
         print(f"시드 {r['seed']}:", " | ".join(r["years"]), "해산" if r.get("over") else "", "중단!" if r.get("crash") else "", *r["script_errors"])
     total = lambda k: sum(r.get(k, 0) for r in rows)

@@ -1,46 +1,137 @@
 extends Control
-## 길드 화면. 상태는 World에만 있고, 여기서는 누를 때마다 화면을 새로 그린다.
+## 길드 화면의 틀. 상태는 World에만 있고, 여기서는 누를 때마다 화면을 새로 그린다.
+## 화면 하나하나는 view/screens/ 에 있다.
 
-const MENU := [["home", "홈"], ["heroes", "영웅"], ["market", "영입"], ["delve", "탐험"], ["guild", "길드"], ["chronicle", "연대기"]]
+const MENU := [["inbox", "업무함"], ["squad", "선수단"], ["tactics", "전술"], ["training", "훈련"], ["dynamics", "분위기"], ["market", "영입"],
+	["delve", "원정"], ["league", "리그"], ["guild", "길드"], ["chronicle", "연대기"]]
 
 var w := World.new()
 var screen := "title"
 var body: Control
-var sel := -1          # 고른 영웅
-var job := -1          # 고른 의뢰 번호
+var stage: Stage
+var fx: FX
+var fresh := true        # 화면이 막 바뀌었는가 (등장 연출은 이때만)
+var busy := false
+var detail := -1         # 자세히 보는 영웅
+var versus := -1         # 견줄 영웅
+var letter := -1         # 읽는 편지
+var job := -1            # 고른 의뢰
+var target := -1         # 경기에서 집중해서 노릴 상대
+var tab := {}            # 화면별로 고른 탭
+var sorts := {}
 var scrolls := {}
 var players: Array = []
+var song: AudioStreamPlayer
 var muted := false
 var last_cue := {}
+var quake := 0.0
+var gold_at := Vector2(860, 36)
+var nav_y := -1.0
 
 
 func _ready() -> void:
 	DB.boot()
 	theme = UI.theme()
-	for i in 6:
+	Btn.sound = play
+	for i in 8:
 		var p := AudioStreamPlayer.new()
-		p.volume_db = -8
+		p.volume_db = -7
 		add_child(p)
 		players.append(p)
+	song = AudioStreamPlayer.new()
+	song.volume_db = -17
+	add_child(song)
+	stage = Stage.make("gate")
+	add_child(stage)
+	fx = FX.new()
+	fx.main = self
+	add_child(fx)
 	show_screen("title")
 
 
+func _process(dt: float) -> void:
+	if quake > 0 and body:
+		quake = maxf(0, quake - dt * 26)
+		body.position = Vector2(randf_range(-quake, quake), randf_range(-quake, quake)) if quake > 0 else Vector2.ZERO
+
+
+func shake(n: float) -> void:
+	quake = maxf(quake, n)
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_accept") and not busy and screen != "title" and not (body is DelveScreen) and not has_popup():
+		var n := next_step()
+		if n[3]:
+			n[2].call()
+
+
+# ---------- 소리 ----------
+
 func play(id: String) -> void:
 	var now := Time.get_ticks_msec()
-	if muted or now - last_cue.get(id, -999) < 70:
+	if muted or now - last_cue.get(id, -999) < 60:
 		return
 	last_cue[id] = now
 	for p in players:
 		if not p.playing:
 			p.stream = Art.sound(id)
+			p.pitch_scale = randf_range(0.94, 1.06) if id in ["hit", "shot", "clang", "crit"] else 1.0
 			p.play()
 			return
 
+
+func music(id: String) -> void:
+	if song.has_meta("id") and song.get_meta("id") == id and (song.playing or muted):
+		return
+	song.set_meta("id", id)
+	song.stream = Art.sound(id)
+	if not muted:
+		song.play()
+
+
+func set_mute(on: bool) -> void:
+	muted = on
+	if on:
+		song.stop()
+	elif song.stream:
+		song.play()
+
+
+# ---------- 화면 바꾸기 ----------
 
 func show_screen(id: String) -> void:
 	if id != screen:
 		scrolls = {}
 	screen = id
+	detail = -1
+	versus = -1
+	fresh = true
+	rebuild()
+
+
+func go(id: String) -> Callable:
+	return func(): show_screen(id)
+
+
+func open_hero(id: int) -> void:
+	detail = id
+	versus = -1
+	fresh = true
+	rebuild()
+
+
+func close_hero() -> void:
+	detail = -1
+	versus = -1
+	fresh = true
+	rebuild()
+
+
+func pick_tab(id: String) -> void:
+	tab[screen] = id
+	scrolls = {}
+	fresh = true
 	rebuild()
 
 
@@ -52,318 +143,339 @@ func rebuild() -> void:
 	body = Control.new()
 	body.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(body)
+	move_child(body, stage.get_index() + 1)
+	music("music_hall")
 	if screen == "title":
-		_title()
+		stage.dim = 1.0
+		stage.change("gate", "none")
+		TitleScreen.page(self)
+		fresh = false
 		return
-	var page: Control = call("_" + screen)
-	var frame := UI.col([_top(), _hint(), UI.fill(UI.row([_nav(), UI.fill(UI.grow(page))], 14))], 10)
-	frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 14)
-	body.add_child(frame)
+	stage.dim = 0.4
+	stage.change("hall", "none")
+	UI.mid = World.TIER_ABIL[w.me().div] / 5.0
+	var page: Control
+	if detail >= 0 and not w.find(detail).is_empty():
+		page = HeroPage.page(self, w.find(detail))
+	else:
+		detail = -1
+		page = {"inbox": InboxScreen, "squad": SquadScreen, "tactics": TacticsScreen, "training": TrainingScreen, "dynamics": DynamicsScreen, "market": MarketScreen,
+			"delve": PrepScreen, "league": LeagueScreen, "guild": GuildScreen, "chronicle": ChronicleScreen}[screen].page(self)
+	page.position = Vector2(116, 80)
+	page.size = Vector2(1152, 632)
+	body.add_child(page)
+	body.add_child(_nav())
+	body.add_child(_top())
 	for s in body.find_children("*", "ScrollContainer", true, false):
 		if scrolls.has(s.name):
 			s.set_deferred("scroll_vertical", scrolls[s.name])
+	if fresh:
+		UI.intro(page)
+	fresh = false
 
 
-## 누르면 소리를 내고, 일을 한 뒤 저장하고 다시 그린다.
+## 일을 한 뒤 저장하고 다시 그린다. 글자를 돌려주면 알림으로 띄운다.
 func act(f: Callable) -> Callable:
 	return func():
-		play("click")
 		var msg: Variant = f.call()
 		w.save_game()
 		rebuild()
 		if msg is String and msg != "":
-			toast(msg)
+			fx.toast(msg)
 
 
-func go(id: String) -> Callable:
-	return func():
-		play("click")
-		show_screen(id)
+func toast(text: String) -> void:
+	fx.toast(text)
 
 
 # ---------- 틀 ----------
 
-func _title() -> void:
-	var bg := Backdrop.new()
-	bg.set_anchors_preset(PRESET_FULL_RECT)
-	bg.setup("3b3026", "dark", 4)
-	body.add_child(bg)
-	var line := HBoxContainer.new()
-	for id in ["cleric", "ranger", "wizard", "fighter", "rogue", "defender"]:
-		line.add_child(Actor.make(id, Vector2(150, 200)))
-	line.position = Vector2(190, 300)
-	body.add_child(line)
-	var t := UI.label("횃불 길드", UI.TORCH, 96)
-	t.add_theme_constant_override("outline_size", 24)
-	t.add_theme_color_override("font_outline_color", UI.BG)
-	t.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	t.grow_horizontal = GROW_DIRECTION_BOTH
-	t.offset_top = 90
-	body.add_child(t)
-	var sub := UI.label("작은 길드를 이끌고 던전과 리그의 꼭대기로", UI.TEXT, 24)
-	sub.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
-	sub.grow_horizontal = GROW_DIRECTION_BOTH
-	sub.offset_top = 206
-	body.add_child(sub)
-	var edit := LineEdit.new()
-	edit.text = "횃불"
-	edit.max_length = 10
-	edit.custom_minimum_size = Vector2(220, 56)
-	var fresh := func():
-		var n := edit.text.strip_edges()
-		w = World.new()
-		w.new_game(n if n != "" else "횃불", randi())
-		w.save_game()
-		show_screen("home")
-	var start := UI.button("새로 시작", func():
-		play("click")
-		if World.has_save():
-			popup("새로 시작할까요?", ["지금 저장된 길드는 사라집니다."], [["새로 시작", fresh], ["그만두기", func(): pass]])
-		else:
-			fresh.call(), true, not World.has_save())
-	var kids: Array = [UI.label("길드 이름"), edit, start]
-	if World.has_save():
-		kids.append(UI.button("이어하기", func():
-			play("click")
-			w = World.new()
-			if w.load_game():
-				show_screen("home")
-			else:
-				toast("저장 파일을 읽지 못했습니다."), true, true))
-	var box := UI.panel(UI.row(kids, 14))
-	box.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
-	box.grow_horizontal = GROW_DIRECTION_BOTH
-	box.grow_vertical = GROW_DIRECTION_BEGIN
-	box.offset_bottom = -60
-	body.add_child(box)
+func _nav() -> Control:
+	var v := UI.col([], 1)
+	v.position = Vector2(12, 80)
+	v.size = Vector2(94, 632)
+	var now := -1
+	for i in MENU.size():
+		var it: Array = MENU[i]
+		var on: bool = it[0] == screen
+		if on:
+			now = i
+		var c := UI.col([UI.icon(it[0], 25, UI.GOLD if on else UI.DIM), UI.center(UI.label(it[1], UI.TEXT if on else UI.DIM, 16))], 0)
+		c.get_child(0).size_flags_horizontal = SIZE_SHRINK_CENTER
+		var b := UI.card(c, go(it[0]), false, 0, "tab", 2, 5)
+		b.cue = "tab"
+		b.add_theme_stylebox_override("hover", Iron.of("tab_on", 0, 0))
+		b.custom_minimum_size = Vector2(94, 57)
+		b.name = "nav_" + it[0]
+		var n := _badge(it[0])
+		if n > 0:
+			b.draw.connect(func():
+				b.draw_circle(Vector2(70, 12), 10, Color("8a2f24"), true, -1, true)
+				b.draw_arc(Vector2(70, 12), 10, 0, TAU, 24, Color("e88a72"), 1.2, true)
+				b.draw_string(theme.default_font, Vector2(60, 18), str(mini(n, 9)), HORIZONTAL_ALIGNMENT_CENTER, 20, 16, Color("ffe6d8")))
+		v.add_child(b)
+	v.add_child(UI.fill(Control.new()))
+	var foot := UI.row([], 2)
+	for x in [["mute" if muted else "sound", func():
+		set_mute(not muted)
+		rebuild()], ["back", go("title")]]:
+		var b := UI.button("", x[1], true, false, x[0])
+		b.name = "foot_" + x[0]
+		b.custom_minimum_size = Vector2(46, 40)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.dress(b, "tab", 4)
+		foot.add_child(b)
+	v.add_child(foot)
+	# 고른 자리로 금빛 표시가 미끄러져 간다
+	var mark := Control.new()
+	mark.mouse_filter = MOUSE_FILTER_IGNORE
+	mark.position = Vector2(8, 80)
+	mark.draw.connect(func():
+		mark.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(98, 0), Vector2(98, 57), Vector2(0, 57)]), PackedColorArray([Color(UI.TORCH, 0.3), Color(UI.TORCH, 0), Color(UI.TORCH, 0), Color(UI.TORCH, 0.3)]))
+		mark.draw_rect(Rect2(0, 6, 3, 45), UI.TORCH))
+	var to := 80.0 + now * 58
+	mark.position.y = nav_y if nav_y > 0 else to
+	mark.ready.connect(func(): mark.create_tween().tween_property(mark, "position:y", to, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	nav_y = to
+	var o := Control.new()
+	o.mouse_filter = MOUSE_FILTER_IGNORE
+	o.set_anchors_preset(PRESET_FULL_RECT)
+	o.add_child(mark)
+	o.add_child(v)
+	return o
+
+
+func _badge(id: String) -> int:
+	match id:
+		"inbox":
+			return w.s.inbox.filter(func(m): return not m.read or m.need).size()
+		"squad":
+			return w.s.renewals.size()
+		"delve":
+			return int(w.is_match_day())
+	return 0
 
 
 func _top() -> Control:
 	var s := w.s
+	var g := w.me()
+	var rank := w.rank(g)
+	var t := w.season_done()
 	var left: int = World.WEEK - s.day % World.WEEK
-	var match_text := "시즌이 끝났습니다" if w.season_done() else ("오늘 경기" if w.is_match_day() else "경기까지 %d일" % (left if left < World.WEEK or s.played else 0))
-	var go_day := UI.button("하루 넘기기", act(func():
-		var y: int = s.year
-		if not w.next_day():
-			return "먼저 재계약을 정하세요." if not s.renewals.is_empty() else "오늘 경기를 먼저 치르세요."
-		if s.year != y:
-			play("win")
-			_year_popup.call_deferred()
-		return ""), not s.game_over and not w.is_match_day() and s.renewals.is_empty(), true)
-	return UI.panel(UI.row([UI.label(s.guilds[s.me].name, UI.TORCH, 36), UI.label("%d부 리그" % w.me().div, UI.DIM), UI.gap(),
-		UI.label("%d년 %d일" % [s.year, s.day]), UI.label(match_text, UI.BAD if w.is_match_day() else UI.DIM), UI.gap(),
-		UI.label("골드", UI.DIM), UI.label(UI.num(s.gold), UI.TORCH if s.gold >= 0 else UI.BAD),
-		UI.label("명성", UI.DIM), UI.label(str(s.fame), UI.BLUE), go_day], 14))
-
-
-func _hint() -> Control:
-	var h := w.hint()
-	var kids: Array = [UI.label("지금 할 일", UI.TORCH), UI.grow(UI.label(h[0]))]
-	if w.s.game_over:
-		kids.append(UI.button("새 길드 세우기", go("title"), true, true))
-	elif h[1] != screen:
-		kids.append(UI.button("바로 가기", go(h[1])))
-	var p := UI.panel(UI.row(kids, 16), Color("2b2220"), Color("7a4a25"))
-	p.custom_minimum_size.y = 72  # 버튼이 없어도 높이가 같아야 메뉴가 움직이지 않는다
+	var when := "시즌이 끝났습니다" if t else ("오늘 경기" if w.is_match_day() else "경기까지 %d일" % left)
+	var track := Control.new()
+	track.custom_minimum_size = Vector2(232, 44)
+	track.mouse_filter = MOUSE_FILTER_IGNORE
+	track.draw.connect(func():
+		var f := theme.default_font
+		track.draw_string(f, Vector2(0, 17), "%d년 %d일" % [s.year, s.day], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UI.TEXT)
+		track.draw_string(f, Vector2(0, 17), when, HORIZONTAL_ALIGNMENT_RIGHT, 232, 17, UI.TORCH if w.is_match_day() else UI.DIM)
+		var y := 33.0
+		track.draw_rect(Rect2(0, y - 1, 232, 2), Color(1, 0.9, 0.7, 0.16))
+		track.draw_rect(Rect2(0, y - 1, 232.0 * s.day / World.YEAR_DAYS, 2), UI.GOLD)
+		for i in range(1, 8):
+			var x: float = 232.0 * i * World.WEEK / World.YEAR_DAYS
+			var c := UI.LOW
+			if i <= g.form.size():
+				c = UI.GOOD if g.form[i - 1] else UI.BAD
+			track.draw_colored_polygon(PackedVector2Array([Vector2(x, y - 6), Vector2(x + 6, y), Vector2(x, y + 6), Vector2(x - 6, y)]), c)
+		var now: float = 232.0 * s.day / World.YEAR_DAYS
+		track.draw_circle(Vector2(now, y), 4.5, Color("fff0d4"), true, -1, true))
+	var conf := Club.trust_total(w)
+	var gold := Count.make("gold", s.gold, func(v: float) -> String: return UI.num(roundi(v)), UI.TEXT if s.gold >= 0 else UI.BAD, 23)
+	var n := next_step()
+	var b := UI.button(n[0], n[2], n[3], n[3], n[1])
+	b.cue = "stamp" if n[1] == "day" else "click"
+	b.hot = n[3]
+	b.custom_minimum_size = Vector2(198, 50)
+	b.add_theme_font_override("font", UI.title)
+	b.name = "next"
+	var gi := UI.icon("coin", 25)
+	gi.ready.connect(func(): (func():
+		if is_instance_valid(gi):
+			gold_at = gi.global_position + Vector2(12, 12)).call_deferred())
+	var r := UI.row([Crest.make(g.id, 46, true), UI.grow(UI.col([UI.head(g.name, 23, UI.TEXT), UI.label("%d부 리그 %d위 · %d승 %d패" % [g.div, rank, g.w, g.l], UI.DIM, 17)], -6)), track, UI.wide(Control.new(), 2),
+		gi, UI.wide(gold, 78), UI.icon("fame", 25, UI.BLUE), UI.wide(Count.make("fame", s.fame, func(v: float) -> String: return str(roundi(v)), UI.TEXT, 21), 44),
+		UI.icon("crown", 23, UI.GOLD), UI.wide(UI.label(Club.letter(conf), UI.GOOD if conf >= 60 else (UI.TEXT if conf >= 44 else UI.BAD), 22), 34), b], 9)
+	var p := UI.panel(r, "panel", 14, 5)
+	p.position = Vector2(12, 8)
+	p.size = Vector2(1256, 62)
 	return p
 
 
-func _nav() -> Control:
-	var v := UI.col([], 8)
-	for m in MENU:
-		var b := UI.button(m[1], go(m[0]), true, m[0] == screen)
-		b.custom_minimum_size = Vector2(120, 58)
-		v.add_child(b)
-	var mute := UI.button("소리 끔" if muted else "소리 켬", func():
-		muted = not muted
-		rebuild())
-	v.add_child(UI.fill(Control.new()))
-	v.add_child(mute)
-	v.add_child(UI.button("처음으로", go("title")))  # 누를 때마다 저장하므로 잃는 것이 없다
-	return v
+## 오른쪽 위의 큰 버튼: [글자, 아이콘, 할 일, 누를 수 있는가]
+func next_step() -> Array:
+	var s := w.s
+	if s.game_over:
+		return ["새 길드 세우기", "guild", go("title"), true]
+	if not s.renewals.is_empty():
+		return ["재계약 %d명" % s.renewals.size(), "market", func():
+			show_screen("squad")
+			DealView.open(self, w.hero(s.renewals[0].id), "renew"), true]
+	var wait := Club.waiting(w)
+	if not wait.is_empty():
+		return ["답할 편지 %d통" % wait.size(), "inbox", func():
+			letter = wait[0].no
+			show_screen("inbox"), true]
+	if w.is_match_day():
+		return ["출전 준비", "tactics", go("delve"), screen != "delve"]
+	return ["하루 넘기기", "day", pass_day, true]
 
 
-func toast(text: String) -> void:
-	var p := UI.panel(UI.label(text), Color("3a2a1c"), UI.TORCH)
-	p.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
-	p.grow_horizontal = GROW_DIRECTION_BOTH
-	p.grow_vertical = GROW_DIRECTION_BEGIN
-	p.offset_bottom = -30
-	p.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(p)
-	var tw := create_tween()
-	tw.tween_interval(2.2)
-	tw.tween_property(p, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(p.queue_free)
+func pass_day() -> void:
+	if busy:
+		return
+	busy = true
+	var s := w.s
+	var y: int = s.year
+	var d: int = s.day
+	var no: int = s.mail_no
+	var hurt := w.my_heroes().filter(func(h): return h.wound > 0).map(func(h): return h.id)
+	if not w.next_day():
+		busy = false
+		toast(w.hint()[0])
+		return
+	w.save_game()
+	var lines := []
+	if s.day % World.WEEK == 1:
+		lines.append("한 주의 결산 %s골드" % UI.signed(s.last_net))
+	for id in hurt:
+		var h := w.hero(id)
+		if not h.is_empty() and h.wound == 0:
+			lines.append("%s 자리를 털고 일어났습니다" % DB.j(h.name, "이/가"))
+	for m in s.inbox:
+		if m.no >= no:
+			lines.append(m.title)
+	fx.night(d, s.day, s.year, lines if s.year == y else [])
+	await get_tree().create_timer(0.35).timeout
+	letter = -1
+	fresh = true
+	rebuild()
+	if s.day % World.WEEK == 1 and s.last_net != 0:
+		play("coin")
+	await get_tree().create_timer(0.5).timeout
+	busy = false
+	if s.year != y:
+		play("win")
+		_year_popup()
+	elif s.game_over:
+		play("toll")
+		popup("길드가 문을 닫았습니다", ["빚을 갚지 못한 지 석 주가 지났습니다. 단원들은 흩어지고, 간판은 내려졌습니다.", "그래도 연대기는 남습니다."], [["연대기 읽기", go("chronicle")]])
+
+
+# ---------- 팝업 ----------
+
+func has_popup() -> bool:
+	return body.get_children().any(func(c): return c is ColorRect and not c.is_queued_for_deletion())
 
 
 ## choices: [[글자, 할 일], ...]
-func popup(title: String, lines: Array, choices: Array) -> void:
+func popup(title: String, lines: Array, choices: Array, width := 660, seal := false) -> ColorRect:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.65)
+	dim.color = Color(0, 0, 0, 0)
 	dim.set_anchors_preset(PRESET_FULL_RECT)
-	var kids: Array = [UI.label(title, UI.TORCH, 36)]
+	var kids: Array = [UI.head(title, 30), UI.rule()] if title != "" else []
 	for l in lines:
-		kids.append(l if l is Control else UI.label(l, UI.TEXT, 24, true))
-	var btns := UI.row([], 12)
-	for i in choices.size():
-		var c: Array = choices[i]
-		btns.add_child(UI.button(c[0], func():
-			play("click")
-			dim.queue_free()
-			c[1].call(), true, i == 0))
-	kids.append(btns)
-	var p := UI.panel(UI.col(kids, 14), UI.PANEL, UI.TORCH)
-	p.custom_minimum_size.x = 640
+		kids.append(l if l is Control else UI.label(l, UI.TEXT, UI.T, true))
+	if choices.size():
+		var btns := UI.row([], 12)
+		for i in choices.size():
+			var c: Array = choices[i]
+			var f := func():
+				close(dim)
+				c[1].call()
+			if c.size() > 2 and c[2] == "hold":
+				var hb := Hold.new()
+				hb.text = c[0]
+				hb.custom_minimum_size.y = 48
+				UI.dress(hb, "bad", 20)
+				hb.held.connect(f)
+				hb.tapped.connect(func(): toast("길게 눌러야 합니다"))
+				btns.add_child(hb)
+			else:
+				btns.add_child(UI.button(c[0], f, true, i == 0))
+		kids.append(btns)
+	var p := UI.panel(UI.col(kids, 12), "panel", 26, 20)
+	p.custom_minimum_size.x = width
+	p.offset_transform_enabled = true
+	p.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	p.offset_transform_visual_only = true
 	var mid := CenterContainer.new()
 	mid.set_anchors_preset(PRESET_FULL_RECT)
 	mid.add_child(p)
 	dim.add_child(mid)
 	body.add_child(dim)
+	play("paper")
+	var tw := dim.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dim, "color:a", 0.72, 0.2).set_trans(Tween.TRANS_LINEAR)
+	tw.tween_property(p, "offset_transform_scale", Vector2.ONE, 0.28).from(Vector2(0.9, 0.9))
+	tw.tween_property(p, "modulate:a", 1.0, 0.16).from(0.0).set_trans(Tween.TRANS_LINEAR)
+	return dim
+
+
+func close(dim: Control) -> void:
+	if is_instance_valid(dim):
+		dim.queue_free()
 
 
 func _year_popup() -> void:
 	var h: Dictionary = w.s.history[-1]
-	var lines := ["%d부 리그를 %d위로 마쳤습니다." % [h.div, h.rank]]
+	var word := "%d부 리그를 %d위로 마쳤습니다. %d승 %d패." % [h.div, h.rank, h.w, h.l]
 	if w.me().div < h.div:
-		lines.append("%d부 리그로 승격했습니다!" % w.me().div)
+		word += " %d부로 올라갑니다." % w.me().div
 	elif w.me().div > h.div:
-		lines.append("%d부 리그로 강등되었습니다." % w.me().div)
+		word += " %d부로 내려갑니다." % w.me().div
 	if h.div == 1 and h.rank == 1:
-		lines.append("온 땅에서 가장 이름난 길드가 되었습니다. 이야기는 계속할 수 있습니다.")
+		word += " 온 땅에서 가장 이름난 길드가 되었습니다."
+	var kids: Array = [UI.label(word, UI.TEXT, UI.T, true)]
+	for g in h.goals:
+		kids.append(UI.row([UI.icon("check" if g[2] else "cross", 20, UI.GOOD if g[2] else UI.BAD), UI.fixed(UI.small(g[3]), 44), UI.grow(UI.label(g[0], UI.TEXT, 20)), UI.label(g[1], UI.GOOD if g[2] else UI.BAD, 20)]))
+	if not h.best.is_empty():
+		kids.append(UI.row([UI.face(h.best.cls, 54, UI.GOLD), UI.col([UI.small("올해의 단원"), UI.label("%s   평점 %.2f   출전 %d번" % [h.best.name, h.best.rate, h.best.apps], UI.GOLD, 20)], 0)], 12))
+	if h.dead > 0:
+		kids.append(UI.small("올해 %d명을 잃었습니다." % h.dead, UI.BAD))
 	if not w.s.renewals.is_empty():
-		lines.append("계약이 끝난 영웅이 %d명 있습니다." % w.s.renewals.size())
-	popup("%d년이 저물었습니다" % h.year, lines, [["새해 맞이하기", func(): show_screen("heroes" if not w.s.renewals.is_empty() else "home")]])
+		kids.append(UI.small("서약이 끝난 단원이 %d명 있습니다." % w.s.renewals.size(), UI.TORCH))
+	popup("%d년이 저물었습니다" % h.year, kids, [["새해를 맞는다", go("inbox")]], 700)
 
 
-# ---------- 홈 ----------
+# ---------- 원정 ----------
 
-func _home() -> Control:
-	var rows: Array = [UI.row([UI.fixed(UI.label("순위", UI.DIM), 56), UI.grow(UI.label("길드", UI.DIM)), UI.fixed(UI.label("승-패", UI.DIM), 70, true), UI.fixed(UI.label("승점", UI.DIM), 60, true)])]
-	var t := w.table(w.me().div)
-	for i in t.size():
-		var g: Dictionary = t[i]
-		var c := UI.TORCH if g.mine else UI.TEXT
-		var mark := UI.GOOD if i < 2 and g.div > 1 else (UI.BAD if i >= World.PER_DIV - 2 and g.div < World.DIVISIONS else UI.DIM)
-		rows.append(UI.row([UI.fixed(UI.label(str(i + 1), mark), 56), UI.grow(UI.label(g.name, c)), UI.fixed(UI.label("%d-%d" % [g.w, g.l], c), 70, true), UI.fixed(UI.label(str(g.pts), c), 60, true)]))
-	var note := "1·2위 승격" if w.me().div > 1 else "1위가 최고의 길드"
-	if w.me().div < World.DIVISIONS:
-		note += ", 7·8위 강등"
-	rows.append(UI.label(note, UI.DIM))
-	var league := UI.fill(UI.grow(UI.titled("%d부 리그" % w.me().div, rows, 6), 1.0))
-
-	var opp := w.rival()
-	var mt: Array = []
-	if opp < 0:
-		mt.append(UI.label("올해 경기는 모두 끝났습니다. 남은 날에는 탐험하거나 쉬세요.", UI.TEXT, 24, true))
-	else:
-		var c := w.league_contract()
-		mt.append(UI.row([UI.label("상대"), UI.label(w.s.guilds[opp].name, UI.TORCH), UI.gap(), _power(w.strength(opp))]))
-		mt.append(UI.label("%s · %s" % [DB.region(c.region).name, DB.world.conditions[c.cond].name]))
-		mt.append(UI.label(DB.world.conditions[c.cond].tip, UI.DIM, 24, true))
-	var money := [["후원금과 명성", w.income()], ["급여", -w.wages()], ["시설 유지비", -w.upkeep()]]
-	var ms: Array = []
-	for m in money:
-		ms.append(UI.row([UI.grow(UI.label(m[0])), UI.label(("+" if m[1] > 0 else "") + UI.num(m[1]), UI.GOOD if m[1] > 0 else UI.BAD)]))
-	var net := w.income() - w.wages() - w.upkeep()
-	ms.append(UI.row([UI.grow(UI.label("7일마다 합계", UI.TORCH)), UI.label(("+" if net > 0 else "") + UI.num(net), UI.GOOD if net >= 0 else UI.BAD)]))
-	var news: Array = []
-	for n in w.s.news.slice(0, 12):
-		news.append(UI.label(n, UI.TEXT if news.is_empty() else UI.DIM, 24, true))
-	var right := UI.grow(UI.col([UI.titled("다음 경기", mt, 6), UI.titled("살림", ms, 6), UI.fill(UI.titled("소식", [UI.scroll(UI.col(news, 6))]))], 10), 1.25)
-	return UI.row([league, right], 12)
+func depart() -> void:
+	if busy:
+		return
+	busy = true
+	var league := w.is_match_day()
+	var c: Dictionary = w.league_contract() if league else w.s.contracts[job]
+	var d := Delve.new(w, w.s.party, c, w.s.plan, w.rival() if league else -1)
+	d.mark = target
+	target = -1
+	var r := DB.region(c.region)
+	var no := w.round_no()
+	var sub: String = "리그 %d차전 · 상대 %s" % [no, w.s.guilds[d.rival].name] if league else r.text
+	await fx.doors(r.name, sub, func():
+		var v := DelveScreen.new()
+		v.main = self
+		v.d = d
+		v.no = no
+		v.set_anchors_preset(PRESET_FULL_RECT)
+		body.queue_free()
+		body = v
+		add_child(v)
+		move_child(v, stage.get_index() + 1))
+	busy = false
+	if body is DelveScreen:
+		body.begin()
 
 
-func _power(v: float) -> Label:
-	var d := v - w.strength(w.s.me)
-	var word := "비슷함" if absf(d) < 4 else ("우리보다 강함" if d > 0 else "우리보다 약함")
-	return UI.label(word, UI.DIM if absf(d) < 4 else (UI.BAD if d > 0 else UI.GOOD))
-
-
-# ---------- 영웅 ----------
-
-func _state_color(h: Dictionary) -> Color:
-	return UI.BAD if h.wound > 0 or h.fatigue >= 85 else (UI.TORCH if h.fatigue >= 60 else UI.GOOD)
-
-
-func hero_row(h: Dictionary, on: bool, act_: Callable, extra: Control = null) -> Control:
-	var c: Dictionary = DB.classes[h.cls]
-	var info := UI.col([UI.row([UI.grow(UI.label(h.name)), UI.label("능력 %d" % h.abil, UI.TORCH)]),
-		UI.row([UI.grow(UI.label("%s · %s" % [c.name, DB.ROLE_NAME[c.role]], UI.DIM)), UI.label(w.hero_state(h), _state_color(h)) if extra == null else extra])], 2)
-	var b := UI.button("", act_)
-	b.custom_minimum_size.y = 84
-	if on:
-		b.add_theme_stylebox_override("normal", UI.box(Color("4a3324"), UI.TORCH))
-	var r := UI.row([UI.face(h.cls, 64), UI.grow(info)], 12)
-	r.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-	b.add_child(r)
-	return b
-
-
-func _heroes() -> Control:
-	var hs := w.my_heroes()
-	if hs.is_empty():
-		return UI.titled("영웅", [UI.label("아무도 없습니다. 영입에서 새 영웅을 찾으세요.")])
-	if w.hero(sel).is_empty() or w.hero(sel).guild != w.s.me:
-		sel = hs[0].id
-	var list: Array = []
-	for r in w.s.renewals:
-		list.append(_renewal(r))
-	for h in hs:
-		list.append(hero_row(h, h.id == sel, func():
-			play("click")
-			sel = h.id
-			rebuild()))
-	var sc := UI.scroll(UI.col(list, 8))
-	sc.name = "heroes"
-	var left := UI.fill(UI.grow(UI.titled("영웅 %d/%d" % [hs.size(), w.capacity()], [sc]), 0.9))
-	return UI.row([left, UI.fill(UI.grow(_hero_card(w.hero(sel)), 1.2))], 12)
-
-
-func _renewal(r: Dictionary) -> Control:
-	var h := w.hero(r.id)
-	var kids: Array = [UI.row([UI.face(h.cls, 48), UI.col([UI.label("%s 재계약" % h.name, UI.TORCH), UI.label("주급 %d → %d 요구" % [h.wage, r.ask])], 2)]),
-		UI.row([UI.button("수락", act(func(): return w.settle(r, "accept")), true, true)])]
-	if not r.haggled:
-		kids[1].add_child(UI.button("흥정 (성공 %d%%)" % w.haggle_chance(h), act(func(): return w.settle(r, "haggle"))))
-	kids[1].add_child(UI.button("보내기", act(func(): return w.settle(r, "leave"))))
-	return UI.panel(UI.col(kids), Color("33261c"), UI.TORCH)
-
-
-func _hero_card(h: Dictionary) -> Control:
-	var c: Dictionary = DB.classes[h.cls]
-	var sp := w.battle_spec(h, [h], false)
-	var top := UI.row([Actor.make(h.cls, Vector2(190, 160)), UI.grow(UI.col([
-		UI.label(h.name, UI.TORCH, 36),
-		UI.label("%s · %s · %d살" % [c.name, DB.ROLE_NAME[c.role], h.age], UI.DIM),
-		UI.row([UI.fixed(UI.label("능력"), 60), UI.grow(UI.bar(h.abil, 100, UI.TORCH, 16)), UI.fixed(UI.label("%d / 최대 %d" % [h.abil, h.pot]), 150)]),
-		UI.row([UI.fixed(UI.label("피로"), 60), UI.grow(UI.bar(h.fatigue, 100, UI.BAD, 16)), UI.fixed(UI.label("%d · %s" % [h.fatigue, w.hero_state(h)], _state_color(h)), 150)]),
-		UI.row([UI.fixed(UI.label("사기"), 60), UI.grow(UI.bar(h.morale, 100, UI.BLUE, 16)), UI.fixed(UI.label(str(h.morale)), 150)])], 6))])
-	var kids: Array = [top,
-		UI.row([UI.label("체력 %d · 공격 %d · 방어 %d" % [sp.max_hp, sp.atk, sp.def]), UI.gap(), UI.label("주급 %d · 계약 %d년" % [h.wage, maxi(0, h.contract)], UI.DIM)]),
-		UI.row([UI.label(c.skill_name, UI.TORCH), UI.label(c.desc, UI.TEXT, 24, true)])]
-	for t in h.traits:
-		var tr: Dictionary = DB.world.traits[t]
-		kids.append(UI.row([UI.label(tr.name, UI.GOOD if tr.good else UI.BAD), UI.label(tr.desc, UI.DIM, 24, true)]))
-	var g: Dictionary = DB.world.goals[h.goal]
-	kids.append(UI.row([UI.label("소원", UI.BLUE), UI.label("%s (%s)" % [g.name, "이룸" if h.goal_done else "%d/%d" % [mini(h.stats[g.stat], g.need), g.need]], UI.DIM, 24, true)]))
-	var gear: Array = []
-	for slot in ["weapon", "armor", "trinket"]:
-		var it: Variant = h.gear[slot]
-		var nm: String = {"weapon": "무기", "armor": "방어구", "trinket": "장신구"}[slot]
-		var b := UI.button("%s\n%s" % [nm, it.name if it != null else "비어 있음"], func(): _gear_popup(h, slot))
-		if it != null:
-			b.add_theme_color_override("font_color", UI.RARE[it.rarity])
-		b.custom_minimum_size.y = 72
-		b.clip_text = true
-		gear.append(UI.grow(b))
-	kids.append(UI.row(gear))
-	kids.append(UI.row([UI.button("모두 자동 장착", act(func(): return "장비 %d개를 바꿨습니다." % w.auto_equip())), UI.gap(),
-		UI.button("내보내기", func(): popup("%s 단원을 내보낼까요?" % h.name, ["되돌릴 수 없습니다. 장비는 창고로 돌아옵니다."],
-			[["내보내기", act(func(): w.release(h))], ["그만두기", func(): pass]]))]))
-	var sc := UI.scroll(UI.col(kids, 10))
-	sc.name = "card"
-	return UI.panel(sc)
+func delve_done() -> void:
+	if busy:
+		return
+	busy = true
+	w.save_game()
+	var to := "league" if body.d.rival >= 0 else "inbox"
+	await fx.doors("", "", func(): show_screen(to), false)
+	busy = false
 
 
 func item_text(it: Dictionary) -> String:
@@ -377,234 +489,3 @@ func item_text(it: Dictionary) -> String:
 	if it.cond != "":
 		out.append("죽을 위험 절반" if it.cond == "cold" else "%s 막음" % DB.world.conditions[it.cond].name)
 	return ", ".join(out)
-
-
-func _gear_popup(h: Dictionary, slot: String) -> void:
-	play("click")
-	var list: Array = []
-	var pool: Array = w.s.items.filter(func(it): return it.slot == slot)
-	pool.sort_custom(func(a, b): return a.rarity > b.rarity)
-	for it in pool.slice(0, 30):
-		var b := UI.button("%s   %s" % [it.name, item_text(it)], act(func(): w.equip(h, it)))
-		b.add_theme_color_override("font_color", UI.RARE[it.rarity])
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		list.append(b)
-	if list.is_empty():
-		list.append(UI.label("창고에 맞는 장비가 없습니다. 탐험에서 얻을 수 있습니다.", UI.DIM))
-	var sc := UI.scroll(UI.col(list))
-	sc.custom_minimum_size = Vector2(700, 300)
-	popup("장비 고르기", [sc], [["닫기", func(): pass]])
-
-
-# ---------- 영입 ----------
-
-func _market() -> Control:
-	var list: Array = []
-	for h in w.s.market:
-		var c: Dictionary = DB.classes[h.cls]
-		var tr := ", ".join(h.traits.map(func(t): return DB.world.traits[t].name))
-		var name_row: Array = [UI.label(h.name)]
-		if h.origin != "":
-			name_row.append(UI.label(h.origin, UI.BLUE))
-		var info := UI.grow(UI.col([UI.row(name_row),
-			UI.label("%s · %s · %d살" % [c.name, DB.ROLE_NAME[c.role], h.age], UI.DIM),
-			UI.label("특성: " + (tr if tr != "" else "없음"), UI.DIM)], 2), 1.3)
-		var nums := UI.grow(UI.col([UI.row([UI.label("능력"), UI.label(str(int(h.abil)), UI.TORCH), UI.label("최대"), UI.label(str(int(h.pot)), UI.BLUE)]),
-			UI.label("주급 %d" % h.wage, UI.DIM)], 2))
-		var ok: bool = w.s.gold >= w.fee(h) and w.my_heroes().size() < w.capacity()
-		list.append(UI.panel(UI.row([UI.face(h.cls, 80), info, nums, UI.button("영입 %d골드" % w.fee(h), act(func():
-			var e := w.sign_hero(h)
-			if e == "":
-				play("coin")
-				return "%s 단원이 들어왔습니다." % h.name
-			return e), ok, ok)], 14), UI.PANEL2))
-	if list.is_empty():
-		list.append(UI.label("후보를 모두 만났습니다. 다음 주에 새로 찾아옵니다."))
-	var sc := UI.scroll(UI.col(list, 10))
-	sc.name = "market"
-	return UI.fill(UI.titled("영입 후보 · 7일마다 바뀝니다 · 숙소 %d/%d" % [w.my_heroes().size(), w.capacity()], [sc]))
-
-
-# ---------- 탐험 준비 ----------
-
-static func danger_word(avg: float, danger: int) -> Array:
-	var d := avg - World.suggested(danger)
-	if d >= 8:
-		return ["쉬움", UI.GOOD]
-	if d >= -3:
-		return ["알맞음", UI.BLUE]
-	if d >= -11:
-		return ["위험", UI.TORCH]
-	return ["무모함", UI.BAD]
-
-
-func party_abil() -> float:
-	var t := 0.0
-	for id in w.s.party:
-		t += w.hero(id).abil
-	return t / World.PARTY
-
-
-func _delve() -> Control:
-	var s := w.s
-	s.party = s.party.filter(func(id): return s.heroes.has(id) and w.can_go(s.heroes[id]))
-	var league := w.is_match_day()
-	var jobs: Array = []
-	if league:
-		var c := w.league_contract()
-		var opp := w.rival()
-		jobs.append(UI.panel(UI.col([UI.label("리그 %d차전" % w.round_no(), UI.TORCH, 36), UI.row([UI.label("상대"), UI.label(s.guilds[opp].name, UI.TORCH), _power(w.strength(opp))]),
-			UI.label("%s · %s" % [DB.region(c.region).name, DB.world.conditions[c.cond].name]), UI.label(DB.world.conditions[c.cond].desc, UI.DIM, 24, true),
-			UI.label("두 길드가 같은 방 두 개를 지난 뒤, 마지막 방에서 맞붙습니다.", UI.DIM, 24, true)]), Color("33261c"), UI.TORCH))
-	else:
-		if job < 0 or job >= s.contracts.size() or s.contracts[job].done:
-			job = -1
-			for i in s.contracts.size():
-				if not s.contracts[i].done:
-					job = i
-					break
-		for i in s.contracts.size():
-			jobs.append(_job(i))
-	var left := UI.fill(UI.grow(UI.titled("오늘의 경기" if league else "의뢰 · 7일마다 바뀝니다", [UI.scroll(UI.col(jobs, 10))]), 1.0))
-
-	var slots: Array = []
-	for i in World.PARTY:
-		if i < s.party.size():
-			var h := w.hero(s.party[i])
-			var b := UI.button("", act(func(): s.party.erase(h.id)))
-			b.custom_minimum_size = Vector2(0, 108)
-			var v := UI.col([UI.face(h.cls, 60), UI.label(h.name.split(" ")[1])], 2)
-			v.get_child(1).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-			b.add_child(v)
-			slots.append(UI.grow(b))
-		else:
-			var e := UI.button("빈 자리", func(): pass, false)
-			e.custom_minimum_size = Vector2(0, 108)
-			slots.append(UI.grow(e))
-	var cond: String = w.league_contract().cond if league else (s.contracts[job].cond if job >= 0 else "none")
-	var syn := World.synergies(s.party.map(func(id): return w.hero(id)))
-	var syn_text := "조합 효과 없음" if syn.is_empty() else ", ".join(syn.map(func(x): return x.name + (" 공격 +%d%%" % x.atk if x.atk else "") + (" 체력 +%d%%" % x.hp if x.hp else "")))
-	var bench: Array = []
-	for h in w.my_heroes():
-		if s.party.has(h.id):
-			continue
-		var can: bool = w.can_go(h)
-		bench.append(hero_row(h, false, act(func():
-			if not can:
-				return "지금은 나갈 수 없습니다: %s" % w.hero_state(h)
-			if s.party.size() >= World.PARTY:
-				return "네 명이 모두 찼습니다. 위에서 한 명을 눌러 빼세요."
-			s.party.append(h.id)
-			return "")))
-	if bench.is_empty():
-		bench.append(UI.label("남은 영웅이 없습니다.", UI.DIM))
-	var plans: Array = [UI.label("작전", UI.DIM)]
-	for k in DB.world.plans:
-		var b := UI.button(DB.world.plans[k].name, act(func(): s.plan = k), true, s.plan == k)
-		plans.append(b)
-	var ready: bool = s.party.size() > 0 and not s.game_over and (league or job >= 0)
-	var sc := UI.scroll(UI.col(bench, 8))
-	sc.name = "bench"
-	var start := UI.button("출전" if league else "출발", _depart, ready, true)
-	start.custom_minimum_size = Vector2(150, 56)
-	plans.append_array([UI.gap(), start])
-	var tail: Array = [UI.row(plans)]
-	if s.plan != "steady":
-		tail.push_front(UI.label("%s 작전: %s" % [DB.world.plans[s.plan].name, DB.world.plans[s.plan].desc], UI.DIM))
-	var right := UI.fill(UI.grow(UI.panel(UI.col([UI.row([UI.label("파티 %d/%d" % [s.party.size(), World.PARTY], UI.TORCH), UI.gap(), UI.button("자동 편성", act(func(): s.party = w.auto_party(cond)))]),
-		UI.row(slots), UI.label(syn_text, UI.DIM if syn.is_empty() else UI.GOOD, 24, true), sc] + tail, 10)), 1.15))
-	return UI.row([left, right], 12)
-
-
-func _job(i: int) -> Control:
-	var c: Dictionary = w.s.contracts[i]
-	var cd: Dictionary = DB.world.conditions[c.cond]
-	var dw := danger_word(party_abil(), c.danger)
-	var b := UI.button("", func():
-		play("click")
-		job = i
-		rebuild(), not c.done)
-	b.custom_minimum_size.y = 124
-	if i == job:
-		b.add_theme_stylebox_override("normal", UI.box(Color("4a3324"), UI.TORCH))
-	var v := UI.col([UI.row([UI.grow(UI.label(DB.region(c.region).name, UI.TORCH if not c.done else UI.DIM)), UI.label("다녀옴" if c.done else dw[0], UI.DIM if c.done else dw[1])]),
-		UI.row([UI.label("위험도 %d · 방 %d개" % [c.danger, c.rooms], UI.DIM), UI.gap(), UI.label("%d골드" % c.gold, UI.TORCH)]),
-		UI.label("%s: %s" % [cd.name, cd.desc], UI.TEXT if c.cond != "none" else UI.DIM, 24, true)], 4)
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
-	b.add_child(v)
-	return b
-
-
-func _depart() -> void:
-	play("click")
-	var league := w.is_match_day()
-	var d := Delve.new(w, w.s.party, w.league_contract() if league else w.s.contracts[job], w.s.plan, w.rival() if league else -1)
-	var v := DelveScreen.new()
-	v.main = self
-	v.d = d
-	v.set_anchors_preset(PRESET_FULL_RECT)
-	body.queue_free()
-	body = v
-	add_child(v)
-
-
-func delve_done() -> void:
-	w.save_game()
-	show_screen("home")
-
-
-# ---------- 길드 ----------
-
-func _guild() -> Control:
-	var list: Array = []
-	for k in DB.world.facilities:
-		var f: Dictionary = DB.world.facilities[k]
-		var lv: int = w.s.fac[k]
-		var full := lv >= 5
-		list.append(UI.panel(UI.row([UI.grow(UI.col([UI.row([UI.label(f.name, UI.TORCH), UI.label("%d단계" % lv, UI.TEXT if lv else UI.DIM)]), UI.label(f.desc, UI.DIM, 24, true)], 2)),
-			UI.button("완성" if full else "올리기 %s골드" % UI.num(w.fac_cost(k)), act(func():
-				var e := w.upgrade(k)
-				if e == "":
-					play("coin")
-				return e), not full and w.s.gold >= w.fac_cost(k))]), UI.PANEL2))
-	var fac := UI.fill(UI.grow(UI.titled("시설 · 단계마다 유지비 9골드", [UI.scroll(UI.col(list))]), 1.25))
-	var inv: Array = []
-	for it in w.s.items:
-		var l := UI.label(it.name, UI.RARE[it.rarity])
-		inv.append(UI.row([UI.grow(UI.col([l, UI.label(item_text(it), UI.DIM)], 0)), UI.button("팔기 %d" % it.price, act(func():
-			play("coin")
-			w.sell(it)))]))
-	if inv.is_empty():
-		inv.append(UI.label("비어 있습니다.", UI.DIM))
-	var ment: Array = []
-	for m in w.s.mentors:
-		ment.append(UI.label("%s · %s 스승" % [m.name, DB.classes[m.cls].name]))
-	if ment.is_empty():
-		ment.append(UI.label("은퇴한 영웅은 스승이 되어, 같은 직업 후배의 성장을 15% 돕습니다.", UI.DIM, 24, true))
-	var si := UI.scroll(UI.col(inv))
-	si.name = "inv"
-	var right := UI.grow(UI.col([UI.fill(UI.titled("창고", [si])), UI.titled("스승", ment)], 10))
-	return UI.row([fac, right], 12)
-
-
-# ---------- 연대기 ----------
-
-func _chronicle() -> Control:
-	var tone := {"죽음": UI.BAD, "승격": UI.GOOD, "우승": UI.TORCH, "강등": UI.BAD, "소원": UI.BLUE, "전우": UI.BLUE}
-	var log: Array = []
-	for i in range(w.s.log.size() - 1, maxi(-1, w.s.log.size() - 81), -1):
-		var e: Dictionary = w.s.log[i]
-		log.append(UI.row([UI.fixed(UI.label("%d년 %d일" % [e.year, e.day], UI.DIM), 110), UI.fixed(UI.label(e.kind, tone.get(e.kind, UI.TEXT)), 76), UI.label(e.text, UI.TEXT, 24, true)]))
-	var graves: Array = []
-	for g in w.s.graves:
-		graves.push_front(UI.row([UI.face(g.cls, 56), UI.col([UI.label(g.name), UI.label("%s · %d살 · %s" % [DB.classes[g.cls].name, g.age, g.where], UI.DIM)], 0)]))
-	if graves.is_empty():
-		graves.append(UI.label("아직 아무도 잃지 않았습니다.", UI.DIM))
-	var hist: Array = []
-	for h in w.s.history:
-		hist.push_front(UI.label("%d년 · %d부 %d위" % [h.year, h.div, h.rank], UI.TORCH if h.rank == 1 else UI.TEXT))
-	if hist.is_empty():
-		hist.append(UI.label("첫 시즌을 치르는 중입니다.", UI.DIM))
-	return UI.row([UI.fill(UI.grow(UI.titled("길드 이야기", [UI.scroll(UI.col(log))]), 1.6)),
-		UI.grow(UI.col([UI.fill(UI.titled("떠난 이들", [UI.scroll(UI.col(graves))])), UI.fill(UI.titled("지난 시즌", [UI.scroll(UI.col(hist))]))], 10))], 12)

@@ -17,7 +17,13 @@ var over := false
 var winner := -1  # 0 우리, 1 상대
 var cond := "none"
 var plan := ["steady", "steady"]
+var mark := -1              # 집중해서 노릴 상대의 key
+var flow: Array = []        # 0.5초마다 [우리 체력 ‰, 상대 체력 ‰]
+var lead := 10              # 우리 대장의 통솔. 호령의 힘이 된다
+var shout_at := 0           # 다음 호령을 할 수 있는 틱
 var _next_id := 0
+
+const SHOUT_GAP := TICK_RATE * 14
 
 
 func _init(p_seed: int, side0: Array, side1: Array, p_cond := "none", plan0 := "steady", plan1 := "steady") -> void:
@@ -50,11 +56,31 @@ func _add(sp: Dictionary, side: int, x: int, y: int) -> Dictionary:
 		"traits": sp.get("traits", []), "x": x * S, "y": y * S, "face": 1 if side == 0 else -1,
 		"wait": rng.randi_range(2, 14), "swing": 0, "swing_target": -1, "energy": 250, "shield": 0,
 		"stun": 0, "slow": 0, "rally": 0, "taunt": 0, "alive": true, "summoned": sp.get("summoned", false),
-		"life": sp.get("life", 0), "moving": false, "kills": 0, "dealt": 0, "healed": 0, "taken": 0,
+		"life": sp.get("life", 0), "moving": false, "kills": 0, "dealt": 0, "healed": 0, "taken": 0, "crits": 0, "casts": 0, "fell": 0,
+		"crit": sp.get("crit", 10), "evade": sp.get("evade", 0), "cmp": sp.get("cmp", 0), "dec": sp.get("dec", 0), "pos": sp.get("pos", 0), "mind": 0, "owner": -1,
 	}
 	_next_id += 1
 	units.append(u)
 	return u
+
+
+## 전투 중의 호령. 대장의 통솔이 높을수록 세다.
+func shout(kind: String) -> bool:
+	if over or tick < shout_at:
+		return false
+	shout_at = tick + SHOUT_GAP
+	for u in units:
+		if not u.alive or u.side != 0:
+			continue
+		match kind:
+			"push":
+				u.rally = maxi(u.rally, 40 + lead * 5)
+			"hold":
+				u.shield = maxi(u.shield, u.max_hp * (5 + lead / 2) / 100)
+			"focus":
+				u.stun = 0
+				u.energy = mini(1000, u.energy + 150 + lead * 18)
+	return true
 
 
 func run() -> int:
@@ -75,6 +101,8 @@ func step() -> void:
 	for u in units:
 		if u.alive and not u.summoned:
 			left[u.side] += 1
+	if tick % 10 == 1:
+		flow.append([_ratio(0), _ratio(1)])
 	if left[1] == 0:
 		_finish(0)
 	elif left[0] == 0:
@@ -115,6 +143,9 @@ func _think(u: Dictionary) -> void:
 	var regen := 5
 	if cond == "curse" and u.res == "mana" and not u.traits.has("ironwill"):
 		regen = 3
+	u.mind += u.dec
+	regen += u.mind / 10
+	u.mind = u.mind % 10
 	u.energy = mini(1000, u.energy + regen)
 	if u.wait > 0:
 		u.wait -= 1
@@ -192,8 +223,14 @@ func _pick_enemy(u: Dictionary) -> Variant:
 		var s := _dist(u, t)
 		if u.pick == "weak":
 			s = t.hp * 60 + s / 4
+		elif u.pick == "back":
+			s = s / 4 + (0 if t.range > 100 else 60000)
+		elif u.pick == "strong":
+			s = s / 4 - t.atk * 400
 		elif t.role == "tank":
 			s -= 9000
+		if u.side == 0 and mark >= 0 and t.key == mark:
+			s -= 90000
 		if t.taunt > 0:
 			s -= 200000
 		if s < score:
@@ -227,6 +264,9 @@ func _strike(u: Dictionary) -> void:
 	if cond == "dark" and u.side == 0 and u.range > 100 and not u.traits.has("nighteye") and rng.randi_range(1, 100) <= 30:
 		events.append(["miss", u.id, t.id])
 		return
+	if t.evade > 0 and rng.randi_range(1, 100) <= t.evade:
+		events.append(["dodge", u.id, t.id])
+		return
 	_hit(u, t, 100)
 
 
@@ -239,15 +279,17 @@ func _hit(u: Dictionary, t: Dictionary, pct: int) -> int:
 	d = d * (100 + plan_u.atk) / 100 * (100 + plan_t.taken) / 100
 	if u.rally > 0:
 		d = d * 125 / 100
-	if u.traits.has("brave") and u.hp * 2 < u.max_hp:
-		d = d * 115 / 100
+	if u.hp * 2 < u.max_hp:
+		d = d * (100 + u.cmp * 2 + (15 if u.traits.has("brave") else 0)) / 100
 	d = d * 100 / (100 + t.def)
 	d = d * rng.randi_range(90, 110) / 100
-	var crit := rng.randi_range(1, 100) <= 10
+	var crit: bool = rng.randi_range(1, 100) <= u.crit
 	if crit:
 		d = d * 3 / 2
 	d = maxi(1, d)
-	u.dealt += d
+	var by: Dictionary = units[u.owner] if u.owner >= 0 else u
+	by.dealt += d
+	by.crits += int(crit)
 	t.taken += d
 	t.energy = mini(1000, t.energy + 18)
 	var absorbed := mini(d, t.shield)
@@ -255,7 +297,7 @@ func _hit(u: Dictionary, t: Dictionary, pct: int) -> int:
 	t.hp -= d - absorbed
 	events.append(["hit", u.id, t.id, d, crit])
 	if t.hp <= 0:
-		u.kills += 1
+		by.kills += 1
 		_die(t, u)
 	return d
 
@@ -273,6 +315,7 @@ func _die(t: Dictionary, by: Variant) -> void:
 	t.alive = false
 	t.hp = 0
 	t.moving = false
+	t.fell = tick
 	events.append(["die", t.id, by.id if by != null else -1])
 
 
@@ -304,7 +347,7 @@ func _use_skill(u: Dictionary) -> bool:
 			events.append(["blast", t.x / S, t.y / S])
 			for e in _enemies(u):
 				if _dist(t, e) <= 130 * S:
-					_hit(u, e, 130)
+					_hit(u, e, 130 - e.pos * 2)
 		"burst":
 			if not near:
 				return false
@@ -323,7 +366,7 @@ func _use_skill(u: Dictionary) -> bool:
 			events.append(["blast", t.x / S, t.y / S])
 			for e in _enemies(u):
 				if _dist(t, e) <= 120 * S:
-					_hit(u, e, 80)
+					_hit(u, e, 80 - e.pos)
 					e.stun = 8 if e.boss else 26
 					e.slow = 60
 		"drain":
@@ -362,6 +405,7 @@ func _use_skill(u: Dictionary) -> bool:
 
 
 func _say(u: Dictionary) -> void:
+	u.casts += 1
 	events.append(["skill", u.id, u.skill_name])
 
 
@@ -371,6 +415,7 @@ func _summon(u: Dictionary) -> void:
 		"atk": u.atk * 80 / 100, "def": m.def, "cd": m.cd, "range": m.range, "move": m.move, "res": "stamina",
 		"skill": "", "skill_name": "", "pick": "near", "summoned": true, "life": TICK_RATE * 14}
 	var s := _add(sp, u.side, clampi(u.x / S + 60 * u.face, 40, ARENA_W - 40), clampi(u.y / S + 24, 0, ARENA_H))
+	s.owner = u.id
 	events.append(["summon", s.id])
 
 

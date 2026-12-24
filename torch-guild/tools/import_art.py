@@ -86,7 +86,7 @@ def main() -> None:
     table = src / "data" / "art.csv"
     if not table.exists():
         sys.exit(f"{table} 이 없습니다. 폴더가 맞는지 확인하세요.")
-    ours = {p.stem for p in (ROOT / "assets" / "placeholder").glob("*.json")}
+    ours = {p.stem for p in (ROOT / "assets" / "units").glob("*.json")}
     OUT.mkdir(exist_ok=True)
     done = 0
     for row in csv.DictReader(table.open(encoding="utf-8-sig")):
@@ -94,7 +94,7 @@ def main() -> None:
             msg = convert(src, row)
             done += msg.startswith("완료")
             print(f"{row['id']}: {msg}")
-    print(f"\n{done}종을 local_art/ 에 넣었습니다. 나머지는 임시 그림을 씁니다.")
+    print(f"\n{done}종을 local_art/ 에 넣었습니다. 나머지는 이 게임의 그림을 씁니다.")
 
 
 if __name__ == "__main__":

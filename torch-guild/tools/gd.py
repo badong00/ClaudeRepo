@@ -1,7 +1,7 @@
 """Godot 스크립트를 화면 없이 실행한다. 스크립트 오류가 나면 바로 멈춘다.
 
 Godot은 `-s`로 연 스크립트에 오류가 있어도 스스로 끝나지 않으므로, 출력을 보다가 직접 끝낸다.
-사용: python3 tools/gd.py tests/test_core.gd [인자...]
+사용: python3 tools/gd.py tests/test_core.gd [인자...]      (오래 걸리는 시험은 GD_LIMIT=100 처럼 초를 늘린다)
 """
 import os, subprocess, sys, threading
 from pathlib import Path
@@ -30,6 +30,6 @@ def run(script: str, *args: str, limit: float = 50) -> tuple[int, str]:
 
 
 if __name__ == "__main__":
-    code, out = run(*sys.argv[1:])
+    code, out = run(*sys.argv[1:], limit=float(os.environ.get("GD_LIMIT", 50)))
     print(out, end="")
     sys.exit(code)

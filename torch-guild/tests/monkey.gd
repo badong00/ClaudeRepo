@@ -23,8 +23,13 @@ func _initialize() -> void:
 
 
 func weight(b: Button) -> int:
-	for k in [["하루 넘기기", 30], ["결과 보기", 60], ["전진", 40], ["출발", 25], ["출전", 60], ["자동 편성", 20], ["길드로 돌아가기", 60], ["바로 가기", 20],
-			["새해", 60], ["수락", 12], ["흥정", 12], ["처음으로", 1], ["이어하기", 60], ["새 길드", 60], ["소리", 0], ["새로 시작", 20], ["내보내", 1], ["보내기", 3], ["배속", 1]]:
+	if b.name.begins_with("nav_"):
+		return 2
+	if b.name in ["foot_back", "foot_sound", "foot_mute"]:
+		return 0 if b.name != "foot_back" else 1
+	for k in [["하루 넘기기", 60], ["결과 보기", 60], ["전진", 40], ["떠난다", 30], ["출전", 60], ["기권", 60], ["알아서 고르기", 20], ["길드로 돌아", 60], ["이름을 새긴다", 60], ["문을 연다", 60], ["단원들 앞에", 60],
+			["새해", 60], ["그대로 받아", 25], ["길게 눌러", 25], ["자리에서", 12], ["답할 편지", 60], ["재계약", 40], ["이어하기", 60], ["새 길드", 60], ["새로 세운다", 5], ["내보내", 1], ["보낸다", 3], ["보내 준다", 3], ["배속", 1], ["멈춤", 0], ["계속", 60],
+			["목록", 20], ["닫기", 20], ["그만둔다", 20], ["몰아쳐라", 6]]:
 		if b.text.begins_with(k[0]):
 			return k[1]
 	return 4
@@ -51,7 +56,7 @@ func _go() -> void:
 		else:
 			s0.gold = -3000
 			s0.debt_weeks = 2
-		main.show_screen("home")
+		main.show_screen("inbox")
 	var t0 := Time.get_ticks_msec()
 	var clicks := 0
 	while Time.get_ticks_msec() - t0 < 32000 and bad < 5:
@@ -75,9 +80,14 @@ func _go() -> void:
 			if r <= p[1]:
 				var key: String = p[0].text.get_slice(" ", 0) if p[0].text != "" else "(목록)"
 				count[key] = count.get(key, 0) + 1
-				p[0].pressed.emit()
+				if p[0] is Hold:
+					p[0].held.emit()
+				else:
+					p[0].pressed.emit()
 				clicks += 1
 				break
+		if main.busy:
+			continue
 		if main.screen == "title" or main.w.s.is_empty():
 			continue
 		var w: World = main.w
@@ -88,8 +98,9 @@ func _go() -> void:
 		for h in w.my_heroes():
 			check(h.abil <= h.pot + 0.01 and h.fatigue >= 0 and h.wound >= 0, "영웅 수치가 이상함 " + h.name)
 		if not (main.body is DelveScreen):
-			for id in w.s.party:
-				check(w.s.heroes.has(id), "없는 영웅이 파티에 있음")
+			check(w.s.inbox.size() < 80 and w.s.year_log is Dictionary, "업무함이 넘침")
+			for h in w.my_heroes():
+				check(h.trust >= 0 and h.trust <= 100 and h.morale >= 0 and h.morale <= 100, "마음 수치가 벗어남 " + h.name)
 	var s: Dictionary = main.w.s
 	print("누름 %d번, %d년 %d일, %d부, 무덤 %d, 은퇴 %d, 해산 %s" % [clicks, s.year, s.day, main.w.me().div, s.graves.size(), s.mentors.size(), s.game_over])
 	print(count)

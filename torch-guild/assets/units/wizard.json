@@ -1,0 +1,1 @@
+{"w": 128, "h": 100, "foot": [54, 92], "portrait": [40, 28, 36], "scale": 2, "head": 67, "anims": {"idle": {"row": 0, "n": 6, "fps": 6}, "run": {"row": 1, "n": 8, "fps": 12}, "attack": {"row": 2, "n": 9, "fps": 12}, "skill": {"row": 3, "n": 9, "fps": 11}, "hurt": {"row": 4, "n": 2, "fps": 8}, "death": {"row": 5, "n": 9, "fps": 11}}}
