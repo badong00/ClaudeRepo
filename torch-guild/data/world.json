@@ -1,0 +1,561 @@
+{
+ "conditions": {
+  "none": {
+   "name": "맑음",
+   "desc": "특별한 위험이 없습니다",
+   "tip": "가장 강한 파티로 가세요"
+  },
+  "flood": {
+   "name": "침수",
+   "desc": "근접 영웅이 25% 느려집니다",
+   "tip": "원거리와 마법 영웅이 유리합니다"
+  },
+  "dark": {
+   "name": "암흑",
+   "desc": "원거리·마법이 30% 빗나갑니다",
+   "tip": "근접 영웅이 유리합니다"
+  },
+  "curse": {
+   "name": "저주",
+   "desc": "마력 기술이 40% 늦게 찹니다",
+   "tip": "체력으로 싸우는 영웅이 유리합니다"
+  },
+  "cold": {
+   "name": "혹한",
+   "desc": "죽을 위험 1.5배, 피로 +8",
+   "tip": "회복 담당을 꼭 데려가세요"
+  }
+ },
+ "regions": [
+  {
+   "id": "forest",
+   "name": "속삭이는 숲굴",
+   "conds": [
+    "none",
+    "dark"
+   ],
+   "mobs": [
+    "slime",
+    "goblin",
+    "goblin_archer",
+    "spider"
+   ],
+   "boss": "owlbear",
+   "color": "2c3b2a"
+  },
+  {
+   "id": "crypt",
+   "name": "잠긴 묘지",
+   "conds": [
+    "flood",
+    "curse"
+   ],
+   "mobs": [
+    "skeleton",
+    "skeleton_archer",
+    "bat",
+    "wraith"
+   ],
+   "boss": "drowned_king",
+   "color": "26363f"
+  },
+  {
+   "id": "mine",
+   "name": "버려진 광산",
+   "conds": [
+    "dark",
+    "none"
+   ],
+   "mobs": [
+    "bat",
+    "spider",
+    "golem",
+    "goblin"
+   ],
+   "boss": "forge_golem",
+   "color": "3b3026"
+  },
+  {
+   "id": "fort",
+   "name": "얼어붙은 요새",
+   "conds": [
+    "cold"
+   ],
+   "mobs": [
+    "skeleton",
+    "golem",
+    "goblin_archer",
+    "wraith"
+   ],
+   "boss": "frost_wyrm",
+   "color": "2f3a4d"
+  },
+  {
+   "id": "tower",
+   "name": "무너진 마탑",
+   "conds": [
+    "curse",
+    "none"
+   ],
+   "mobs": [
+    "turret",
+    "wraith",
+    "slime",
+    "skeleton_archer"
+   ],
+   "boss": "archmage_shade",
+   "color": "352a45"
+  }
+ ],
+ "facilities": {
+  "lodge": {
+   "name": "숙소",
+   "desc": "데리고 있을 수 있는 영웅이 단계마다 2명 늘어납니다",
+   "cost": 300
+  },
+  "yard": {
+   "name": "훈련장",
+   "desc": "훈련으로 오르는 능력이 단계마다 25% 늘어납니다",
+   "cost": 350
+  },
+  "clinic": {
+   "name": "치료소",
+   "desc": "부상과 피로가 빨리 낫고, 쓰러진 영웅이 살 확률이 오릅니다",
+   "cost": 350
+  },
+  "forge": {
+   "name": "대장간",
+   "desc": "탐험에서 더 좋은 장비가 나옵니다",
+   "cost": 400
+  },
+  "scout": {
+   "name": "정찰소",
+   "desc": "더 뛰어난 영입 후보가 찾아옵니다",
+   "cost": 300
+  }
+ },
+ "traits": {
+  "brave": {
+   "name": "용감함",
+   "desc": "체력이 절반 아래면 공격력 +15%",
+   "good": true
+  },
+  "careful": {
+   "name": "신중함",
+   "desc": "쓰러져도 죽을 위험이 절반",
+   "good": true
+  },
+  "loyal": {
+   "name": "의리",
+   "desc": "급여를 15% 덜 받음",
+   "good": true
+  },
+  "greedy": {
+   "name": "욕심쟁이",
+   "desc": "급여를 20% 더 받지만 탐험 골드 +8%",
+   "good": false
+  },
+  "nighteye": {
+   "name": "밤눈",
+   "desc": "암흑의 영향을 받지 않음",
+   "good": true
+  },
+  "waterfoot": {
+   "name": "물길잡이",
+   "desc": "침수의 영향을 받지 않음",
+   "good": true
+  },
+  "ironwill": {
+   "name": "굳은 의지",
+   "desc": "저주의 영향을 받지 않음",
+   "good": true
+  },
+  "tough": {
+   "name": "강골",
+   "desc": "체력 +10%",
+   "good": true
+  },
+  "frail": {
+   "name": "약골",
+   "desc": "체력 -10%",
+   "good": false
+  },
+  "diligent": {
+   "name": "노력가",
+   "desc": "성장 +30%",
+   "good": true
+  },
+  "lazy": {
+   "name": "게으름",
+   "desc": "성장 -25%",
+   "good": false
+  },
+  "bigmatch": {
+   "name": "큰 경기 체질",
+   "desc": "리그 경기에서 공격력 +12%",
+   "good": true
+  },
+  "leader": {
+   "name": "타고난 대장",
+   "desc": "함께 간 동료의 공격력 +4%",
+   "good": true
+  },
+  "quickmend": {
+   "name": "빠른 회복",
+   "desc": "부상과 피로가 두 배 빨리 나음",
+   "good": true
+  }
+ },
+ "goals": {
+  "slayer": {
+   "name": "괴물 60마리 쓰러뜨리기",
+   "stat": "kills",
+   "need": 60
+  },
+  "bosses": {
+   "name": "우두머리 5마리 토벌에 함께하기",
+   "stat": "bosses",
+   "need": 5
+  },
+  "survivor": {
+   "name": "탐험에서 25번 살아 돌아오기",
+   "stat": "delves",
+   "need": 25
+  },
+  "champion": {
+   "name": "리그에서 우승하기",
+   "stat": "titles",
+   "need": 1
+  },
+  "duelist": {
+   "name": "리그 경기 15번 이기기",
+   "stat": "wins",
+   "need": 15
+  }
+ },
+ "synergies": [
+  {
+   "name": "정석 편성",
+   "need": [
+    "tank",
+    "healer",
+    "melee",
+    "*far"
+   ],
+   "atk": 6,
+   "hp": 6,
+   "desc": "탱커·치유·근접·원거리를 하나씩"
+  },
+  {
+   "name": "방패벽",
+   "need": [
+    "tank",
+    "tank"
+   ],
+   "atk": 0,
+   "hp": 10,
+   "desc": "탱커 둘 이상"
+  },
+  {
+   "name": "포화",
+   "need": [
+    "*far",
+    "*far",
+    "*far"
+   ],
+   "atk": 9,
+   "hp": 0,
+   "desc": "원거리 계열 셋 이상"
+  },
+  {
+   "name": "돌격대",
+   "need": [
+    "melee",
+    "melee",
+    "melee"
+   ],
+   "atk": 8,
+   "hp": 3,
+   "desc": "근접 셋 이상"
+  },
+  {
+   "name": "노래하는 칼",
+   "need": [
+    "support",
+    "melee",
+    "melee"
+   ],
+   "atk": 7,
+   "hp": 0,
+   "desc": "지원 하나와 근접 둘"
+  }
+ ],
+ "plans": {
+  "charge": {
+   "name": "돌격",
+   "atk": 15,
+   "taken": 15,
+   "desc": "주는 피해와 받는 피해 +15%"
+  },
+  "steady": {
+   "name": "균형",
+   "atk": 0,
+   "taken": 0,
+   "desc": "기본 작전"
+  },
+  "guard": {
+   "name": "수비",
+   "atk": -12,
+   "taken": -18,
+   "desc": "주는 피해 -12%, 받는 피해 -18%"
+  }
+ },
+ "events": [
+  {
+   "id": "chest",
+   "title": "낡은 상자",
+   "text": "먼지 쌓인 상자가 있습니다. 자물쇠에 바늘 자국이 보입니다.",
+   "choices": [
+    {
+     "label": "재빠른 손으로 연다",
+     "check": "melee",
+     "win": {
+      "item": 1
+     },
+     "lose": {
+      "hurt": 12
+     }
+    },
+    {
+     "label": "부수고 골드만 챙긴다",
+     "win": {
+      "gold": 40
+     }
+    },
+    {
+     "label": "그냥 지나간다",
+     "win": {}
+    }
+   ]
+  },
+  {
+   "id": "spring",
+   "title": "빛나는 샘",
+   "text": "맑은 물에서 희미한 빛이 납니다.",
+   "choices": [
+    {
+     "label": "마신다",
+     "chance": 70,
+     "win": {
+      "heal": 30
+     },
+     "lose": {
+      "hurt": 10
+     }
+    },
+    {
+     "label": "치유 담당에게 살펴보게 한다",
+     "check": "healer",
+     "win": {
+      "heal": 35
+     },
+     "lose": {
+      "heal": 10
+     }
+    },
+    {
+     "label": "그냥 지나간다",
+     "win": {}
+    }
+   ]
+  },
+  {
+   "id": "stranger",
+   "title": "길 잃은 모험가",
+   "text": "다친 모험가가 도움을 청합니다. 등에는 무거운 배낭이 있습니다.",
+   "choices": [
+    {
+     "label": "치료하고 돌려보낸다",
+     "win": {
+      "hurt": 5,
+      "fame": 2,
+      "morale": 6
+     }
+    },
+    {
+     "label": "사례를 받고 길을 알려준다",
+     "win": {
+      "gold": 60
+     }
+    },
+    {
+     "label": "못 본 척한다",
+     "win": {
+      "morale": -5
+     }
+    }
+   ]
+  },
+  {
+   "id": "bridge",
+   "title": "무너지는 다리",
+   "text": "다리가 삐걱거립니다. 돌아가면 시간이 걸립니다.",
+   "choices": [
+    {
+     "label": "탱커가 받치고 건넌다",
+     "check": "tank",
+     "win": {
+      "morale": 4
+     },
+     "lose": {
+      "hurt": 15
+     }
+    },
+    {
+     "label": "멀리 돌아간다",
+     "win": {
+      "fatigue": 8
+     }
+    }
+   ]
+  },
+  {
+   "id": "rune",
+   "title": "꺼지지 않는 문양",
+   "text": "벽의 문양이 숨 쉬듯 깜박입니다.",
+   "choices": [
+    {
+     "label": "마법 영웅이 해독한다",
+     "check": "magic",
+     "win": {
+      "power": 12
+     },
+     "lose": {
+      "hurt": 14
+     }
+    },
+    {
+     "label": "문양을 지운다",
+     "win": {
+      "fame": 1
+     }
+    },
+    {
+     "label": "그냥 지나간다",
+     "win": {}
+    }
+   ]
+  }
+ ],
+ "guild_names": [
+  "붉은 여우",
+  "은빛 망치",
+  "까마귀 둥지",
+  "푸른 닻",
+  "새벽 종",
+  "잿빛 늑대",
+  "황금 이삭",
+  "검은 돛",
+  "천둥 언덕",
+  "고요한 숲",
+  "세 개의 달",
+  "부러진 왕관",
+  "돌다리",
+  "북쪽 등대",
+  "가시 장미",
+  "바람 우물",
+  "청동 사자",
+  "서쪽 문",
+  "흰 사슴",
+  "긴 그림자",
+  "강철 벌",
+  "오래된 참나무",
+  "별 따는 이들",
+  "마지막 잔",
+  "소금길",
+  "일곱 계단",
+  "진흙 장화",
+  "유리 탑",
+  "쇠사슬",
+  "여름 군대",
+  "비 오는 골목",
+  "큰 솥",
+  "푸른 불꽃",
+  "떠도는 배",
+  "종이 용",
+  "얼음 창",
+  "노을 기사단",
+  "깊은 우물",
+  "작은 거인"
+ ],
+ "first": [
+  "가온",
+  "나래",
+  "다온",
+  "라온",
+  "마루",
+  "보람",
+  "새벽",
+  "아라",
+  "이든",
+  "지오",
+  "하람",
+  "한결",
+  "해솔",
+  "윤슬",
+  "도담",
+  "미르",
+  "여울",
+  "소담",
+  "누리",
+  "바름",
+  "시온",
+  "로운",
+  "태오",
+  "유진",
+  "단비",
+  "버들",
+  "솔찬",
+  "은결",
+  "찬솔",
+  "희나",
+  "강쇠",
+  "두리",
+  "모루",
+  "봄이",
+  "서리",
+  "아름",
+  "재이",
+  "초롱",
+  "푸름",
+  "훤"
+ ],
+ "last": [
+  "돌주먹",
+  "긴다리",
+  "붉은손",
+  "은안경",
+  "두갈래",
+  "맨발",
+  "작은종",
+  "쇠고리",
+  "검은턱",
+  "느린걸음",
+  "새털",
+  "세눈",
+  "외투",
+  "잔기침",
+  "매듭",
+  "먼길",
+  "불씨",
+  "사과나무",
+  "낮잠",
+  "열쇠",
+  "깃털모자",
+  "빗방울",
+  "마른풀",
+  "솥뚜껑",
+  "한숨",
+  "큰웃음"
+ ]
+}
