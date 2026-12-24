@@ -32,6 +32,10 @@ var nav_y := -1.0
 func _ready() -> void:
 	DB.boot()
 	theme = UI.theme()
+	set_anchors_preset(PRESET_TOP_LEFT)
+	size = Vector2(1280, 720)
+	get_window().size_changed.connect(_fit)
+	_fit()
 	Btn.sound = play
 	for i in 8:
 		var p := AudioStreamPlayer.new()
@@ -47,6 +51,16 @@ func _ready() -> void:
 	fx.main = self
 	add_child(fx)
 	show_screen("title")
+
+
+## 세로로 든 휴대폰에서는 게임을 옆으로 눕혀 화면을 꽉 채운다. 휴대폰을 왼쪽으로 눕히면 바로 보인다.
+func _fit() -> void:
+	var win := get_window()
+	var tall := DisplayServer.is_touchscreen_available() and win.size.y > win.size.x * 1.1
+	var want := Vector2i(720, 1280) if tall else Vector2i(1280, 720)
+	if win.content_scale_size != want:
+		win.content_scale_size = want
+		win.global_canvas_transform = Transform2D(PI / 2, Vector2(720, 0)) if tall else Transform2D.IDENTITY
 
 
 func _process(dt: float) -> void:

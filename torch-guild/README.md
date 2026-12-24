@@ -41,7 +41,7 @@ python3 tools/import_art.py <도트 게임 폴더>
 python3 tools/pack_web.py                # build/torch-guild.html 하나로 묶는다 (웹 내보내기 템플릿 필요)
 ```
 
-휴대폰은 가로로 돌려야 글자가 잘 보입니다.
+휴대폰에서는 가로로 눕혀 하세요. 화면이 세로로 고정돼 있어도 게임이 옆으로 누워 꽉 차게 나옵니다.
 
 ## 구조
 
