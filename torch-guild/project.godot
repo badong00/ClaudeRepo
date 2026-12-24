@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="횃불 길드"
-config/description="도트 영웅들을 이끌고 던전과 리그를 오가는 길드 경영 게임"
+config/description="이름 없는 길드를 맡아 원정과 리그를 이끄는 길드 경영 게임"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
@@ -16,8 +16,7 @@ window/stretch/aspect="keep"
 
 [rendering]
 
-2d/snap/snap_2d_transforms_to_pixel=true
-textures/canvas_textures/default_texture_filter=0
+textures/canvas_textures/default_texture_filter=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.08, 0.075, 0.09, 1)
+environment/defaults/default_clear_color=Color(0.035, 0.032, 0.038, 1)

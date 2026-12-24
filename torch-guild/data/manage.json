@@ -1,0 +1,129 @@
+{
+"groups": {"fight": "전투", "body": "신체", "mind": "정신"},
+"attrs": [
+ {"id": "skill", "name": "무기술", "group": "fight", "desc": "근접 영웅과 탱커의 피해"},
+ {"id": "aim", "name": "사격술", "group": "fight", "desc": "원거리 영웅의 피해"},
+ {"id": "spell", "name": "주문력", "group": "fight", "desc": "마법 피해와 치유량"},
+ {"id": "guard", "name": "방어술", "group": "fight", "desc": "맞을 때 흘려 내는 피해"},
+ {"id": "crit", "name": "급소", "group": "fight", "desc": "치명타 확률. 1점에 0.8%"},
+ {"id": "evade", "name": "회피", "group": "fight", "desc": "공격을 완전히 피할 확률"},
+ {"id": "str", "name": "힘", "group": "body", "desc": "근접 피해와 체력"},
+ {"id": "vit", "name": "활력", "group": "body", "desc": "체력의 대부분"},
+ {"id": "sta", "name": "지구력", "group": "body", "desc": "원정 뒤에 쌓이는 피로를 줄이고, 방 사이에 숨을 고른다"},
+ {"id": "agi", "name": "민첩", "group": "body", "desc": "공격 간격. 1점에 1%"},
+ {"id": "spd", "name": "속도", "group": "body", "desc": "전장에서 움직이는 빠르기"},
+ {"id": "mend", "name": "회복력", "group": "body", "desc": "부상 기간과 죽을 위험"},
+ {"id": "cmp", "name": "침착", "group": "mind", "desc": "체력이 절반 아래일 때의 피해"},
+ {"id": "brv", "name": "용맹", "group": "mind", "desc": "버티는 힘. 방어를 돕는다"},
+ {"id": "dec", "name": "판단", "group": "mind", "desc": "기술이 차오르는 속도"},
+ {"id": "team", "name": "협동", "group": "mind", "desc": "파티 평균이 모두의 피해를 바꾼다"},
+ {"id": "ldr", "name": "통솔", "group": "mind", "desc": "대장일 때 파티 전체를 이끈다"},
+ {"id": "pos", "name": "위치 선정", "group": "mind", "desc": "광역 공격에서 받는 피해"}
+],
+"weights": {
+ "melee": {"skill": 5, "str": 4, "vit": 3, "agi": 3, "crit": 2, "guard": 2, "brv": 2, "spd": 2, "evade": 1, "sta": 1, "cmp": 1, "dec": 1},
+ "tank": {"guard": 5, "vit": 5, "brv": 4, "str": 2, "skill": 2, "sta": 2, "ldr": 2, "pos": 2, "mend": 1, "dec": 1},
+ "ranged": {"aim": 5, "agi": 4, "crit": 3, "pos": 3, "cmp": 2, "dec": 2, "evade": 2, "spd": 2, "sta": 1, "vit": 1},
+ "magic": {"spell": 5, "dec": 4, "cmp": 3, "pos": 3, "crit": 2, "agi": 2, "vit": 1, "sta": 1, "evade": 1},
+ "summon": {"spell": 5, "dec": 4, "cmp": 3, "pos": 3, "agi": 2, "team": 1, "vit": 1, "sta": 1, "evade": 1},
+ "control": {"spell": 5, "dec": 4, "cmp": 3, "pos": 3, "agi": 2, "team": 2, "vit": 1, "sta": 1},
+ "healer": {"spell": 5, "team": 4, "dec": 3, "cmp": 3, "pos": 2, "agi": 1, "ldr": 1, "sta": 1, "vit": 1},
+ "support": {"spell": 4, "team": 5, "dec": 3, "ldr": 3, "cmp": 2, "pos": 2, "agi": 1, "sta": 1, "vit": 1}
+},
+"squad": {
+ "core": {"name": "기둥", "share": 0.75, "desc": "거의 모든 싸움에 나간다", "wage": 1.15},
+ "first": {"name": "주전", "share": 0.5, "desc": "중요한 싸움에 나간다", "wage": 1.0},
+ "turn": {"name": "교대", "share": 0.25, "desc": "번갈아 나간다", "wage": 0.9},
+ "young": {"name": "유망주", "share": 0.08, "desc": "배우며 기다린다", "wage": 0.82}
+},
+"duties": {
+ "attack": {"name": "공세", "atk": 9, "def": -12, "hp": 0, "desc": "피해 +9%, 방어 -12%"},
+ "even": {"name": "균형", "atk": 0, "def": 0, "hp": 0, "desc": "직업에 맞게 싸운다"},
+ "hold": {"name": "수세", "atk": -9, "def": 14, "hp": 4, "desc": "피해 -9%, 방어 +14%, 체력 +4%"}
+},
+"aims": {"auto": "직업대로", "near": "가까운 적", "weak": "약해진 적", "back": "뒷줄", "strong": "가장 센 적"},
+"sessions": {
+ "rest": {"name": "휴식", "short": "휴식", "group": "", "grow": 0, "load": -8, "risk": 0, "fam": 0, "coh": 0, "desc": "피로를 푼다"},
+ "body": {"name": "체력 단련", "short": "체력", "group": "body", "grow": 1.0, "load": 8, "risk": 3, "fam": 0, "coh": 0, "desc": "신체 능력이 오른다"},
+ "arms": {"name": "무기 단련", "short": "무기", "group": "fight", "grow": 1.0, "load": 6, "risk": 2, "fam": 0, "coh": 0, "desc": "전투 능력이 오른다"},
+ "mind": {"name": "정신 수양", "short": "정신", "group": "mind", "grow": 0.9, "load": 1, "risk": 0, "fam": 0, "coh": 0, "desc": "정신 능력이 오른다"},
+ "drill": {"name": "작전 연습", "short": "작전", "group": "mind", "grow": 0.3, "load": 4, "risk": 1, "fam": 4, "coh": 1, "desc": "지금 작전의 숙련도가 오른다"},
+ "spar": {"name": "실전 대련", "short": "대련", "group": "all", "grow": 1.5, "load": 12, "risk": 7, "fam": 1, "coh": 0, "desc": "크게 성장하지만 지치고 다치기 쉽다"},
+ "bond": {"name": "화롯가 모임", "short": "모임", "group": "", "grow": 0, "load": -4, "risk": 0, "fam": 0, "coh": 3, "desc": "결속과 사기가 오른다"}
+},
+"presets": {
+ "균형": ["rest", "body", "arms", "drill", "mind", "bond"],
+ "강훈련": ["body", "arms", "spar", "arms", "mind", "rest"],
+ "결전 대비": ["rest", "arms", "drill", "drill", "bond", "rest"],
+ "회복": ["rest", "rest", "mind", "bond", "rest", "rest"]
+},
+"loads": {"light": {"name": "가볍게", "grow": 0.6, "load": 0.5}, "normal": {"name": "보통", "grow": 1.0, "load": 1.0}, "hard": {"name": "혹독하게", "grow": 1.35, "load": 1.6}},
+"focus": {"auto": "직업에 맞게", "fight": "전투", "body": "신체", "mind": "정신"},
+"staff": {
+ "aide": {"name": "부관", "desc": "작전 숙련과 결속이 빨리 오르고, 출전 전에 조언한다"},
+ "coach": {"name": "교관", "desc": "훈련 성장이 빨라지고, 잠재력을 정확히 읽는다"},
+ "medic": {"name": "의관", "desc": "회복이 빨라지고, 죽음과 부상이 줄어든다"},
+ "scout": {"name": "정찰대장", "desc": "정찰이 빨라지고, 동시에 살필 수 있는 영웅이 늘어난다"},
+ "quarter": {"name": "병참관", "desc": "유지비와 영입비가 줄고, 장비를 비싸게 판다"}
+},
+"patrons": [
+ {"house": "벨포르 공작가", "ideal": "glory", "word": "이름은 이긴 자의 것이다"},
+ {"house": "성 에르덴 수도회", "ideal": "mercy", "word": "한 사람도 어둠에 두고 오지 말라"},
+ {"house": "북문 상인 조합", "ideal": "coin", "word": "장부가 맞지 않으면 칼도 무디다"},
+ {"house": "오스렌 기사 학교", "ideal": "youth", "word": "내일의 검은 오늘 벼린다"},
+ {"house": "검은 숲 변경백", "ideal": "hunt", "word": "짐승의 머리로 답하라"},
+ {"house": "라발 항구 의회", "ideal": "coin", "word": "돌아오지 않는 배에는 돈을 싣지 않는다"},
+ {"house": "카르덴 백작 부인", "ideal": "glory", "word": "두 번째 자리는 기억되지 않는다"},
+ {"house": "회색탑 학회", "ideal": "youth", "word": "재능은 묻혀 있을 때 가장 값싸다"}
+],
+"ideals": {"glory": "명예", "mercy": "보전", "coin": "재물", "youth": "육성", "hunt": "토벌"},
+"towns": ["로스카", "벨리온", "하르겐", "오스렌", "이스트마르", "카르덴", "라발", "윈터홀"],
+"tones": {
+ "calm": {"name": "차분하게", "say": "서두르지 마라. 배운 대로만 하면 모두 돌아온다."},
+ "fire": {"name": "뜨겁게", "say": "오늘 밤 저들의 술자리에 우리 이름이 오르게 하자."},
+ "demand": {"name": "엄하게", "say": "이길 수 있는 싸움이다. 변명은 듣지 않겠다."},
+ "trust": {"name": "믿음으로", "say": "너희를 고른 데에는 이유가 있다. 나는 믿는다."}
+},
+"hall": [
+ {"id": "brawl", "two": true, "title": "식당에서 주먹이 오갔다", "text": "{a_이} {b_을} 때렸습니다. 몫을 나누는 문제로 시작된 말다툼이었습니다. 단원들이 길드장의 판단을 기다립니다.", "choices": [
+  {"t": "{a} 편을 든다", "fx": {"a_trust": 6, "b_trust": -10, "b_morale": -8}},
+  {"t": "{b} 편을 든다", "fx": {"b_trust": 6, "a_trust": -10, "a_morale": -8}},
+  {"t": "둘 다 벌한다", "fx": {"a_morale": -6, "b_morale": -6, "coh": 3}}]},
+ {"id": "letter", "title": "고향에서 온 편지", "text": "{a} 앞으로 편지가 왔습니다. 가족이 위독하다고 합니다. 다녀오려면 나흘이 걸립니다.", "choices": [
+  {"t": "다녀오게 한다", "fx": {"a_away": 4, "a_trust": 14, "a_morale": 8}},
+  {"t": "노잣돈까지 쥐여 준다", "fx": {"a_away": 3, "a_trust": 20, "a_morale": 12, "gold": -60, "coh": 2}},
+  {"t": "지금은 보낼 수 없다", "fx": {"a_trust": -16, "a_morale": -14}}]},
+ {"id": "roof", "title": "숙소 지붕이 샌다", "text": "밤새 비가 들이쳐 절반이 젖은 채로 아침을 맞았습니다. 목수는 80골드를 부릅니다.", "choices": [
+  {"t": "목수를 부른다", "fx": {"gold": -80, "all_morale": 2}},
+  {"t": "우리 손으로 고친다", "fx": {"all_fatigue": 8, "coh": 4}},
+  {"t": "봄까지 버틴다", "fx": {"all_morale": -5}}]},
+ {"id": "night", "title": "잠들지 못하는 단원", "text": "{a_이} 며칠째 잠을 이루지 못합니다. 지난 원정에서 본 것을 아무에게도 말하지 않습니다.", "choices": [
+  {"t": "밤새 곁에서 듣는다", "fx": {"a_trust": 10, "a_morale": 10}},
+  {"t": "이틀 쉬게 한다", "fx": {"a_away": 2, "a_fatigue": -30, "a_morale": 4}},
+  {"t": "일로 잊게 한다", "fx": {"a_morale": -8, "a_grow": 0.5}}]},
+ {"id": "bard", "title": "노래를 청하는 음유시인", "text": "떠돌이 시인이 길드의 이야기를 노래로 남기고 싶다고 합니다. 값은 50골드입니다.", "choices": [
+  {"t": "있는 그대로 부르게 한다", "fx": {"gold": -50, "fame": 6, "all_morale": 2}},
+  {"t": "크게 부풀리게 한다", "fx": {"gold": -50, "fame": 11, "coh": -2}},
+  {"t": "돌려보낸다", "fx": {}}]},
+ {"id": "debt", "title": "빚쟁이가 문을 두드린다", "text": "{a_을} 찾는 사내들이 왔습니다. 영입되기 전에 진 빚이라고 합니다. 90골드입니다.", "choices": [
+  {"t": "길드가 갚는다", "fx": {"gold": -90, "a_trust": 22, "a_morale": 10}},
+  {"t": "급여에서 나눠 갚게 한다", "fx": {"a_morale": -6, "a_trust": 3}},
+  {"t": "넘겨준다", "fx": {"a_trust": -25, "a_morale": -18, "coh": -5}}]},
+ {"id": "rookie", "two": true, "title": "가르쳐 달라는 부탁", "text": "{b_이} {a}에게 밤마다 검을 배우고 싶어 합니다. {a_은} 지쳐 있지만 싫지 않은 눈치입니다.", "choices": [
+  {"t": "허락한다", "fx": {"b_grow": 0.7, "a_fatigue": 12, "coh": 2, "bond": 2}},
+  {"t": "쉬는 날에만 허락한다", "fx": {"b_grow": 0.3, "coh": 1}},
+  {"t": "각자 쉬게 한다", "fx": {"b_morale": -4}}]},
+ {"id": "grave", "need": "grave", "title": "이름 없는 비석", "text": "단원들이 떠난 이들의 비석을 세우고 싶어 합니다. 석공은 120골드를 부릅니다.", "choices": [
+  {"t": "좋은 돌로 세운다", "fx": {"gold": -120, "all_morale": 8, "coh": 6}},
+  {"t": "단원들이 직접 새긴다", "fx": {"all_fatigue": 6, "coh": 5, "all_morale": 3}},
+  {"t": "산 사람이 먼저다", "fx": {"all_morale": -6, "coh": -3}}]},
+ {"id": "smith", "title": "대장장이의 제안", "text": "떠돌이 대장장이가 남은 쇠로 물건 하나를 만들어 주겠다고 합니다. 140골드입니다.", "choices": [
+  {"t": "맡긴다", "fx": {"gold": -140, "item": 5}},
+  {"t": "값을 깎는다", "fx": {"gold": -90, "item": 2}},
+  {"t": "거절한다", "fx": {}}]},
+ {"id": "rumor", "title": "떠도는 소문", "text": "우리 길드가 약한 의뢰만 골라 받는다는 말이 술집마다 돕니다.", "choices": [
+  {"t": "무시한다", "fx": {"fame": -2}},
+  {"t": "다음 싸움으로 답하겠다고 말한다", "fx": {"all_morale": 4, "fame": 1}},
+  {"t": "소문을 낸 자를 찾는다", "fx": {"gold": -30, "coh": 1}}]}
+]
+}

@@ -5,6 +5,8 @@ static var classes := {}
 static var class_list: Array = []
 static var monsters := {}
 static var world := {}
+static var manage := {}
+static var _attr := {}
 
 const ROLE_NAME := {"tank": "탱커", "melee": "근접", "ranged": "원거리", "magic": "마법",
 	"summon": "소환", "healer": "치유", "support": "지원", "control": "제어"}
@@ -20,6 +22,24 @@ static func boot() -> void:
 	for m in _read("res://data/monsters.json"):
 		monsters[m.id] = m
 	world = _read("res://data/world.json")
+	manage = _read("res://data/manage.json")
+	for a in manage.attrs:
+		_attr[a.id] = a
+	People.boot()
+
+
+static func attr(id: String) -> Dictionary:
+	return _attr[id]
+
+
+## 받침에 맞는 조사를 붙인다: j("카엘", "이/가") → "카엘이"
+static func j(word: String, pair: String) -> String:
+	var two := pair.split("/")
+	var c := word.unicode_at(word.length() - 1) if word != "" else 0
+	var last := (c - 0xAC00) % 28 if c >= 0xAC00 and c <= 0xD7A3 else 0
+	if pair == "으로/로" and last == 8:
+		last = 0
+	return word + (two[0] if last else two[1])
 
 
 static func _read(path: String) -> Variant:
